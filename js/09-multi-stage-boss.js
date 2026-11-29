@@ -642,7 +642,7 @@ function vrCheckServerTransitions() {
   if (!ref || !_vrState || _vrAdvancing) return;
   if (vrTransitionOf(_vrState, Date.now()) === 'none') return;
   _vrAdvancing = true;
-  var did = 'none', wakeHp = 0;
+  var did = 'none', wakeHp = 0, legendCycle = 0;
   ref.transaction(function(d) {
     if (!d) return d; // not loaded yet: Firebase calls again with the real copy
     var now = Date.now();
@@ -652,16 +652,19 @@ function vrCheckServerTransitions() {
     if (did === 'wake') {
       var total = d.totalHp || VR_GLOBAL_HP;
       wakeHp = total;
+      legendCycle = d.countdownStart || 0;
       return vrApply(d, { awake: true, awakenedAt: now, defeated: false, currentHp: total,
                           killCount: 0, lastKiller: null, posted: { awake: true } });
     }
     vrApply(d, vrRestartFields(now, vrNextHp(d), 'window expired'));
     d.windowExpiredAt = now;
     d.punishmentUntil = now + VR_PUNISH_HOURS * 3600000;
+    legendCycle = now;
     return d;
   }, function(err, committed) {
     _vrAdvancing = false;
     if (err || !committed) return;
+    if (did === 'wake' || did === 'expire') vrLegend(did === 'wake' ? 'awake' : 'cursed', legendCycle);
     if (did === 'wake') vrSendSystemChat('🌑 THE VOID REAPER HAS AWAKENED. You have ' + VR_WINDOW_HOURS + ' hours and ' + wakeHp.toLocaleString() + ' HP to break. Fight together.');
     if (did === 'expire') vrSendSystemChat('💀 The Void Reaper was not stopped. All dungeons are cursed for ' + VR_PUNISH_HOURS + ' hours.');
   }, false);
@@ -749,6 +752,22 @@ function vrSendSystemChat(msg) {
     timestamp: Date.now(),
     system: true,
   }).catch(function(e) { console.warn('[VR] system chat err:', e); });
+}
+
+// DD Chat's #hall-of-legends: the chat's server checks the record and posts
+// each Void Reaper moment once a cycle, however many games report it.
+function vrLegend(kind, cycle) {
+  try {
+    var u = window._fbAuth && window._fbAuth.currentUser;
+    if (!u || !cycle) return;
+    u.getIdToken().then(function(token) {
+      return fetch('https://us-central1-dungeon-descent-fbaf2.cloudfunctions.net/chatPush/legend', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'voidreaper', kind: kind, cycle: cycle }),
+      });
+    }).catch(function() {});
+  } catch(e) {}
 }
 
 // ── REWARDS: everyone who struck in the cycle that fell, once ──
@@ -1027,6 +1046,7 @@ function vrStrike(dmg, username, done) {
     DDStore.setItem('dd_vr_struck_cycle', String(Math.floor(cycle)));
     var hpNow = snap && snap.val() ? snap.val().currentHp : 0;
     posts.forEach(function(p) {
+      vrLegend(p, cycle);
       if (p === 'phase2') vrSendSystemChat('⚡ Phase 2 — The Void Hungers. HP: ' + hpNow.toLocaleString() + '. Keep pushing!');
       if (p === 'phase3') vrSendSystemChat('🔥 FINAL PHASE — The Void Consumes. ' + hpNow.toLocaleString() + ' HP remaining. Finish it!');
       if (p === 'defeated') vrSendSystemChat('🌑 ' + username + ' dealt the killing blow! The Void Reaper has been defeated. Everyone who struck earns ' + VR_GOLD_REWARD.toLocaleString() + ' gold + ' + VR_COIN_REWARD + ' Mystery Coins. The cycle resets.');
