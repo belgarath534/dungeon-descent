@@ -963,6 +963,7 @@ function startGunCooldown(seconds) {
     updateSiegeGunButton();
     updateRaidGunButton();
     try { updateSpireGunButton(); } catch(e) {}
+    try { updateVRGunButton(); } catch(e) {}
     if (_gunState.cooldownSeconds <= 0) {
       clearInterval(_gunState.cooldownTimer);
       _gunState.onCooldown = false;
@@ -974,6 +975,7 @@ function startGunCooldown(seconds) {
       updateSiegeGunButton();
       updateRaidGunButton();
       try { updateSpireGunButton(); } catch(e) {}
+      try { updateVRGunButton(); } catch(e) {}
     }
   }, 1000);
 }

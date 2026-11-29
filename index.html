@@ -4685,7 +4685,7 @@ window._ddFirestore = function () {
       </div>
       <div class="help-entry" tabindex="0">
         <div class="help-title" role="heading" aria-level="2">The Void Reaper</div>
-        <div class="help-body">A world event that builds over 7 days. A progress bar appears on the main menu as the Void Reaper awakens. When fully awake a 300 HP boss fight becomes available. Players get a strength bonus. Damage carries over between attempts — every hit counts even if you die. 3 phases, each stronger. Defeat him in 16 hours or all dungeon enemies are 25% stronger for 24 hours as punishment. Win to earn Mystery Coins.</div>
+        <div class="help-body">A world boss every player fights together. It sleeps for 7 to 20 days while a progress bar fills on the main menu, then wakes with 2,000,000 shared HP. You fight as your character: your real HP, attack, weapon, crits, enchantments, damage type and gun. It is weak to Holy and drinks in Corruption, and it hits back harder the higher your level, less through your defense. Damage carries over between attempts — every hit counts even if you die. 3 phases, each stronger. Defeat it within 48 hours or every dungeon is cursed for 24 hours: enemies 50% stronger. When it falls, everyone who struck earns 2,000 gold and 50 Mystery Coins.</div>
       </div>
       <div class="help-entry" tabindex="0">
         <div class="help-title" role="heading" aria-level="2">Account System</div>
@@ -5438,6 +5438,7 @@ window._ddFirestore = function () {
       <button data-lang="Defend" class="menu-btn" onclick="vrAttack('defend')" aria-label="Defend and counterattack" style="padding:10px 4px;font-size:0.75rem;">🛡 Defend</button>
       <button class="menu-btn" onclick="vrHeal()" id="vrc-heal-btn" aria-label="Use a health potion" style="padding:10px 4px;font-size:0.75rem;border-color:#44aa44;color:#44aa44;">🧪 Potion (<span id="vrc-potion-count">3</span>)</button>
     </div>
+    <button class="menu-btn" onclick="vrGunAction()" id="vrc-gun" aria-label="Charge gun" style="display:none;margin-top:8px;width:100%;padding:10px 4px;font-size:0.75rem;border-color:#cc8800;color:#ffaa00;">🔫 Charge Gun</button>
   </div>
 </div>
 
@@ -6172,9 +6173,17 @@ window._ddFirestore = function () {
     <div class="access-option">
       <div class="access-option-info">
         <div class="access-option-name" style="color:#ff7777;">Void Reaper — Reset</div>
-        <div class="access-option-desc" style="color:#555;">Reset countdown back to 0%.</div>
+        <div class="access-option-desc" style="color:#555;">Reset countdown back to 0% for every player. Asks first.</div>
       </div>
       <button class="btn-ghost" onclick="devResetVoidReaper()" aria-label="Reset void reaper" style="border-color:#664444;color:#ffaaaa;">Reset</button>
+    </div>
+    <div class="access-option">
+      <div class="access-option-info">
+        <div class="access-option-name" style="color:#aaaaff;">Void Reaper — HP</div>
+        <div class="access-option-desc" style="color:#555;" id="dev-vr-hp-desc">The HP for this cycle and every new one.</div>
+        <input type="number" id="dev-vr-hp" min="1000" max="100000000" placeholder="2000000" aria-label="Void Reaper HP" style="margin-top:6px;width:100%;background:#111;color:#ddd;border:1px solid #333;padding:6px;">
+      </div>
+      <button class="btn-ghost" onclick="devSetVoidReaperHp()" aria-label="Set the Void Reaper's HP" style="border-color:#6644cc;color:#aaaaff;">Set HP</button>
     </div>
     <div class="access-option">
       <div class="access-option-info">

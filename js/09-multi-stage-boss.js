@@ -500,17 +500,25 @@ function bossTimerEnrage() {
 // All state lives in Firebase RTDB under /void_reaper
 // so every player worldwide shares the same boss, HP, and countdown.
 
-var VR_GLOBAL_HP     = 50000;     // Shared HP pool for all players
-var VR_PLAYER_DMG    = 500;       // Damage each attack deals to global pool
-var VR_WINDOW_HOURS  = 24;        // Hours to defeat once awake
-var VR_STR_BONUS     = 0.59;      // +59% strength bonus for player
-var VR_GOLD_REWARD   = 2000;      // Gold reward for participating in kill
-var VR_COIN_REWARD   = 50;        // Mystery Coins reward for kill
+// 12.4: you fight as your character (real HP, attack, weapon, crits, armor
+// and gun); 2,000,000 shared HP (or "configuredHp", set from Dev Tools); 48
+// hours to kill it; it hits back by your level. Every change to the shared
+// record is a transaction worked out from the database's own copy, so a
+// client with an old copy can't wake a boss that was just killed, curse
+// after a kill, or post the same news a hundred times. Only the client
+// whose write went in posts. Same rules as DungeonCore's VoidReaper.swift.
+var VR_GLOBAL_HP     = 2000000;   // Shared HP for a cycle, unless configuredHp says otherwise
+var VR_MIN_HP        = 1000;
+var VR_MAX_HP        = 100000000;
+var VR_WINDOW_HOURS  = 48;        // Hours to defeat once awake
+var VR_GOLD_REWARD   = 2000;      // Gold for everyone who struck in the cycle that fell
+var VR_COIN_REWARD   = 50;        // Mystery Coins, the same
 var VR_PUNISH_HOURS  = 24;        // Hours enemies are 50% stronger if failed
 
 var _vrListener      = null;      // RTDB listener handle
 var _vrState         = null;      // Latest cached RTDB state
 var _vrSeeding       = false;     // Prevents double-seed on temporary disconnect
+var _vrAdvancing     = false;     // One transition transaction at a time
 var _vrChatListener  = null;      // VR screen reuses global chat listener ref
 
 function getVRRef() {
@@ -518,49 +526,65 @@ function getVRRef() {
   return window._fbRtdb.ref('void_reaper');
 }
 
+// Who wrote a reset, for the note: "web 12.4", "Android 12.4".
+function vrPlatform() {
+  var v = (typeof CURRENT_VERSION !== 'undefined') ? CURRENT_VERSION : '?';
+  var android = false;
+  try { android = !!(window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'android'); } catch(e) {}
+  return (android ? 'Android ' : 'web ') + v;
+}
+
+function vrClampHp(hp) { return Math.min(VR_MAX_HP, Math.max(VR_MIN_HP, Math.round(hp))); }
+function vrNextHp(d) { return d && d.configuredHp ? vrClampHp(d.configuredHp) : VR_GLOBAL_HP; }
+function vrPhaseOf(hp, total) { var p = hp / Math.max(1, total) * 100; return p > 66 ? 1 : p > 33 ? 2 : 3; }
+
 // ── INIT: attach real-time listener for VR state ──
 function initVoidReaper() {
   var ref = getVRRef();
   if (!ref) return;
   ref.on('value', function(snap) {
     var data = snap.val();
-    if (!data) {
-      // First time ever — seed the state as admin would; wait for seeding
-      _vrState = null;
-    } else {
-      _vrState = data;
-    }
+    _vrState = data || null;
     updateVRMenuBanner();
-    // If currently on VR screen, refresh it live
+    vrCollectReward();
     var vrScreen = document.getElementById('screen-void-reaper');
-    if (vrScreen && vrScreen.classList.contains('active')) {
-      renderVRScreen();
-    }
+    if (vrScreen && vrScreen.classList.contains('active')) renderVRScreen();
+    var vrc = document.getElementById('screen-vr-combat');
+    if (vrc && vrc.classList.contains('active') && VR && VR.hp !== undefined) renderVRCombat();
   }, function(err) {
     console.warn('[VR] RTDB listen error:', err);
   });
 }
 
-// ── SEED: called by dev tool or first-boot if no state exists ──
+// vrRestartCycle / vrSeedState's fields: sleep 7 to 20 days, at the configured HP.
+function vrRestartFields(now, hp, why) {
+  var days = 7 + Math.floor(Math.random() * 14);
+  hp = vrClampHp(hp || VR_GLOBAL_HP);
+  var f = {
+    countdownStart: now,
+    targetWakeDate: now + (days * 86400000),
+    currentHp: hp, totalHp: hp,
+    awake: false, defeated: false,
+    awakenedAt: 0, windowExpiredAt: 0,
+    killCount: 0, lastKiller: null, posted: null,
+  };
+  if (why) f.lastReset = { why: why, by: vrPlatform(), at: now };
+  return f;
+}
+
+function vrApply(d, f) { for (var k in f) { if (f[k] === null) delete d[k]; else d[k] = f[k]; } return d; }
+
+// ── SEED: only when the database really is empty ──
 function vrSeedState(daysUntilWake) {
   var ref = getVRRef();
   if (!ref) return;
-  var days = daysUntilWake || (7 + Math.floor(Math.random() * 14)); // 1–3 weeks
-  var now = Date.now();
-  var initial = {
-    countdownStart: now,
-    targetWakeDate: now + (days * 24 * 60 * 60 * 1000),
-    currentHp: VR_GLOBAL_HP,
-    totalHp: VR_GLOBAL_HP,
-    awake: false,
-    defeated: false,
-    punishmentUntil: 0,
-    killCount: 0,           // total players who attacked
-    lastKiller: null,       // username of player who dealt killing blow
-    awakenedAt: 0,
-    windowExpiredAt: 0,
-  };
-  ref.set(initial);
+  ref.transaction(function(d) {
+    if (d) return; // someone else seeded it
+    var f = vrApply({}, vrRestartFields(Date.now(), VR_GLOBAL_HP, 'seeded'));
+    if (daysUntilWake) f.targetWakeDate = f.countdownStart + daysUntilWake * 86400000;
+    f.punishmentUntil = 0;
+    return f;
+  });
 }
 
 // ── STATE HELPERS ──
@@ -582,6 +606,7 @@ function getVRState() {
   var windowExpired = s.awake && s.awakenedAt && (now - s.awakenedAt > VR_WINDOW_HOURS * 3600000) && !s.defeated;
   var daysLeft = s.targetWakeDate ? Math.max(0, Math.ceil((s.targetWakeDate - now) / 86400000)) : 0;
   var punishActive = s.punishmentUntil && now < s.punishmentUntil;
+  var totalHp = s.totalHp || VR_GLOBAL_HP;
   return {
     pct: pct,
     daysLeft: daysLeft,
@@ -589,77 +614,66 @@ function getVRState() {
     defeated: !!s.defeated,
     windowExpired: windowExpired,
     hoursLeft: hoursLeft,
-    currentHp: s.currentHp !== undefined ? s.currentHp : VR_GLOBAL_HP,
-    totalHp: s.totalHp || VR_GLOBAL_HP,
+    currentHp: s.currentHp !== undefined ? s.currentHp : totalHp,
+    totalHp: totalHp,
     killCount: s.killCount || 0,
     lastKiller: s.lastKiller || null,
     punishActive: !!punishActive,
     punishUntil: s.punishmentUntil || 0,
     awakenedAt: s.awakenedAt || 0,
     targetWakeDate: s.targetWakeDate || 0,
+    countdownStart: s.countdownStart || 0,
+    lastReset: s.lastReset || null,
   };
 }
 
-// ── CHECK: server-side auto-awaken / expire (runs on banner update) ──
-function vrCheckServerTransitions() {
-  var ref = getVRRef();
-  if (!ref || !_vrState) return;
-  var now = Date.now();
-  var s = _vrState;
-
-  // Defeated, but the cycle never restarted — this used to depend entirely
-  // on the killing-blow player's own client staying open for 10 more seconds
-  // after victory (see vrVictory()'s setTimeout below). If they closed the
-  // app before that fired — which is exactly what most players do right
-  // after "Victory!" — nothing else in the game ever rechecked this state,
-  // so the shared world boss stayed stuck on "Dormant. The cycle resets."
-  // forever, for every player, until a dev manually reset it. Any client
-  // that next opens the menu now restarts it instead, same as every other
-  // transition here already works.
-  if (s.defeated) {
-    vrRestartCycle();
-    return;
-  }
-
-  // Time to awaken?
-  if (!s.awake && !s.defeated && s.targetWakeDate && now >= s.targetWakeDate) {
-    ref.update({ awake: true, awakenedAt: now });
-    vrSendSystemChat('🌑 THE VOID REAPER HAS AWAKENED. You have ' + VR_WINDOW_HOURS + ' hours. Fight together.');
-    return;
-  }
-
-  // Window expired without defeat?
-  if (s.awake && !s.defeated && s.awakenedAt && (now - s.awakenedAt > VR_WINDOW_HOURS * 3600000)) {
-    var punishUntil = now + (VR_PUNISH_HOURS * 3600000);
-    ref.update({
-      awake: false,
-      defeated: false,
-      windowExpiredAt: now,
-      punishmentUntil: punishUntil,
-    });
-    vrSendSystemChat('💀 The Void Reaper was not stopped. All dungeons are cursed for ' + VR_PUNISH_HOURS + ' hours.');
-    // Restart cycle
-    setTimeout(function() { vrRestartCycle(); }, 3000);
-  }
+// What the next step is, from a record: none, restart, wake or expire.
+function vrTransitionOf(d, now) {
+  if (!d) return 'none';
+  if (d.defeated) return 'restart';
+  if (!d.awake && d.targetWakeDate && now >= d.targetWakeDate) return 'wake';
+  if (d.awake && d.awakenedAt && (now - d.awakenedAt > VR_WINDOW_HOURS * 3600000)) return 'expire';
+  return 'none';
 }
 
-function vrRestartCycle() {
+// ── CHECK: wake / expire / restart, as one transaction ──
+function vrCheckServerTransitions() {
   var ref = getVRRef();
-  if (!ref) return;
-  var days = 7 + Math.floor(Math.random() * 14);
-  var now = Date.now();
-  ref.update({
-    countdownStart: now,
-    targetWakeDate: now + (days * 24 * 60 * 60 * 1000),
-    currentHp: VR_GLOBAL_HP,
-    totalHp: VR_GLOBAL_HP,
-    awake: false,
-    defeated: false,
-    awakenedAt: 0,
-    windowExpiredAt: 0,
-    killCount: 0,
-    lastKiller: null,
-  });
+  if (!ref || !_vrState || _vrAdvancing) return;
+  if (vrTransitionOf(_vrState, Date.now()) === 'none') return;
+  _vrAdvancing = true;
+  var did = 'none', wakeHp = 0;
+  ref.transaction(function(d) {
+    if (!d) return d; // not loaded yet: Firebase calls again with the real copy
+    var now = Date.now();
+    did = vrTransitionOf(d, now);
+    if (did === 'none') return; // abort: someone else already did it
+    if (did === 'restart') return vrApply(d, vrRestartFields(now, vrNextHp(d), 'defeated'));
+    if (did === 'wake') {
+      var total = d.totalHp || VR_GLOBAL_HP;
+      wakeHp = total;
+      return vrApply(d, { awake: true, awakenedAt: now, defeated: false, currentHp: total,
+                          killCount: 0, lastKiller: null, posted: { awake: true } });
+    }
+    vrApply(d, vrRestartFields(now, vrNextHp(d), 'window expired'));
+    d.windowExpiredAt = now;
+    d.punishmentUntil = now + VR_PUNISH_HOURS * 3600000;
+    return d;
+  }, function(err, committed) {
+    _vrAdvancing = false;
+    if (err || !committed) return;
+    if (did === 'wake') vrSendSystemChat('🌑 THE VOID REAPER HAS AWAKENED. You have ' + VR_WINDOW_HOURS + ' hours and ' + wakeHp.toLocaleString() + ' HP to break. Fight together.');
+    if (did === 'expire') vrSendSystemChat('💀 The Void Reaper was not stopped. All dungeons are cursed for ' + VR_PUNISH_HOURS + ' hours.');
+  }, false);
+}
+
+// Dev Tools reset: a new countdown for everyone, with a note saying why.
+function vrRestartCycle(why) {
+  var ref = getVRRef();
+  if (!ref) return Promise.resolve(false);
+  return ref.transaction(function(d) {
+    return vrApply(d || {}, vrRestartFields(Date.now(), vrNextHp(d), why || 'Dev Tools reset'));
+  }, null, false).then(function(r) { return r.committed; });
 }
 
 // ── PUNISHMENT CHECK ──
@@ -682,25 +696,12 @@ function updateVRMenuBanner() {
       banner.textContent = '🌑 The Void — Initializing...';
       banner.style.display = 'block';
       btn.style.display = 'none';
-      // Only seed if RTDB confirms truly empty — not just temporarily unloaded
+      // Only seed if RTDB confirms truly empty (the seed is a transaction too)
       setTimeout(function() {
         if (!_vrState && !_vrSeeding) {
           _vrSeeding = true;
-          // Double-check RTDB directly before seeding to avoid overwriting existing data
-          var ref = getVRRef();
-          if (ref) {
-            ref.once('value', function(snap) {
-              if (!snap.val()) {
-                // Truly empty — safe to seed
-                vrSeedState();
-              } else {
-                // Data exists — just not loaded yet, don't overwrite
-                _vrState = snap.val();
-                updateVRMenuBanner();
-              }
-              _vrSeeding = false;
-            });
-          }
+          vrSeedState();
+          setTimeout(function() { _vrSeeding = false; }, 5000);
         }
       }, 3000);
     }
@@ -748,6 +749,21 @@ function vrSendSystemChat(msg) {
     timestamp: Date.now(),
     system: true,
   }).catch(function(e) { console.warn('[VR] system chat err:', e); });
+}
+
+// ── REWARDS: everyone who struck in the cycle that fell, once ──
+function vrCollectReward() {
+  var s = _vrState;
+  if (!s || !s.lastDefeatedCycle) return;
+  var struck = DDStore.getItem('dd_vr_struck_cycle');
+  if (!struck || Number(struck) !== Math.floor(s.lastDefeatedCycle)) return;
+  if (DDStore.getItem('dd_vr_rewarded_cycle') === struck) return;
+  DDStore.setItem('dd_vr_rewarded_cycle', struck);
+  addCoinsToWallet(VR_COIN_REWARD);
+  addGlobalGold(VR_GOLD_REWARD);
+  incrementAchievementStat('voidReaperDefeated', 1);
+  checkAchievements();
+  try { setEvent('good', '🌑 The Void Reaper fell! You struck it, so you earn ' + VR_GOLD_REWARD.toLocaleString() + ' gold and ' + VR_COIN_REWARD + ' Mystery Coins.'); } catch(e) {}
 }
 
 // ── VR SCREEN ──
@@ -798,18 +814,48 @@ function renderVRScreen() {
         '<div style="height:100%;background:linear-gradient(90deg,#4400aa,#8888ff);width:' + hpPct + '%;transition:width 0.5s;"></div>' +
       '</div>' +
       '<p style="color:#a0c0ff;font-family:Cinzel,serif;font-size:0.75rem;"><strong>' + state.currentHp.toLocaleString() + '</strong> / ' + state.totalHp.toLocaleString() + ' HP</p>' +
-      '<p style="color:#888;font-size:0.7rem;">' + state.hoursLeft + 'h remaining · ' + state.killCount + ' players have struck · Each attack deals ' + VR_PLAYER_DMG.toLocaleString() + ' damage</p>' +
-      (state.lastKiller ? '<p style="color:#cc8844;font-size:0.65rem;font-style:italic;">Last strike by: ' + state.lastKiller + '</p>' : '') +
-      '<p style="color:#44cc88;font-size:0.65rem;margin-top:4px;">Kill reward: ' + VR_GOLD_REWARD.toLocaleString() + ' gold + ' + VR_COIN_REWARD + ' Mystery Coins for all attackers</p>';
-    say('Global Void Reaper. HP: ' + state.currentHp.toLocaleString() + ' of ' + state.totalHp.toLocaleString() + '. ' + state.hoursLeft + ' hours remaining. ' + state.killCount + ' players have attacked. Each hit deals ' + VR_PLAYER_DMG + ' damage.');
+      '<p style="color:#888;font-size:0.7rem;">' + state.hoursLeft + 'h remaining · ' + state.killCount.toLocaleString() + ' strikes · You fight as your character, with your real weapon and gear</p>' +
+      '<p style="color:#c0a0ff;font-size:0.65rem;font-style:italic;">Weak to ✨ Holy. It drinks in 🌑 Corruption.</p>' +
+      (state.lastKiller ? '<p style="color:#cc8844;font-size:0.65rem;font-style:italic;">Last strike by: ' + vrEsc(state.lastKiller) + '</p>' : '') +
+      '<p style="color:#44cc88;font-size:0.65rem;margin-top:4px;">Kill reward: ' + VR_GOLD_REWARD.toLocaleString() + ' gold + ' + VR_COIN_REWARD + ' Mystery Coins for everyone who struck</p>';
+    say('Global Void Reaper. HP: ' + state.currentHp.toLocaleString() + ' of ' + state.totalHp.toLocaleString() + '. ' + state.hoursLeft + ' hours remaining. ' + state.killCount + ' strikes so far. You fight as your character, with your real weapon and gear.');
   }
 }
 
+function vrEsc(t) { return String(t).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
-
-// ── VOID REAPER GLOBAL ATTACK ──
+// ── VOID REAPER FIGHT ──
 var VR = {};
 var _vrCooldown = false; // Prevent double-tap spam
+
+// Your character as a run would start them: class stats, the level and the
+// level points spent on it (unspent ones go to strength, stamina and
+// defense in turn), and your equipped weapon and armor.
+function vrChampion(ch) {
+  var level = Math.max(1, ch.persistLevel || ch.level || 1);
+  var atk = (ATK_MAP[ch.cls] || [8, 16]).slice();
+  var c = { level: level, maxHp: HP_MAP[ch.cls] || 100, atk: atk, atkBonus: (ch.atkBonus || 0), defBonus: (DEF_MAP[ch.cls] || 0) + (ch.defBonus || 0), critBonus: 0, weapon: null };
+  if (ch.race === 'Halfling') { c.atk = [Math.max(1, atk[0] - 2), Math.max(2, atk[1] - 2)]; }
+  var budget = 3 * (level - 1), used = 0, spent = ch.lpSpent || {};
+  function put(id, n) {
+    for (var k = 0; k < n && used < budget; k++, used++) {
+      if (id === 'strength') c.atkBonus += 2;
+      else if (id === 'stamina') c.maxHp += 10;
+      else if (id === 'defense') c.defBonus += 2;
+      else if (id === 'agility') c.critBonus += 0.03;
+    }
+  }
+  ['strength', 'stamina', 'defense', 'agility', 'intelligence', 'luck'].forEach(function(id) { put(id, spent[id] || 0); });
+  var order = ['strength', 'stamina', 'defense'], i = 0;
+  while (used < budget) { put(order[i % 3], 1); i++; }
+  try {
+    var w = _jsonParseSafe(DDStore.getItem('dd_equipped_weapon'), 'null');
+    if (w) { c.weapon = w; var wa = getWeaponAtk(w); if (Array.isArray(wa) && !isNaN(wa[0]) && !isNaN(wa[1])) c.atkBonus += Math.floor((wa[0] + wa[1]) / 2); }
+    var a = _jsonParseSafe(DDStore.getItem('dd_equipped_armor'), 'null');
+    if (a) c.defBonus += (a.defBase || a.defBonus || 0);
+  } catch(e) {}
+  return c;
+}
 
 function startVRFight() {
   var ch = CHARS[VR.charIdx !== undefined ? VR.charIdx : 0];
@@ -818,24 +864,29 @@ function startVRFight() {
   if (!state.awake) { say('The Void Reaper has not awakened yet.'); return; }
   if (state.currentHp <= 0) { say('The Void Reaper has already been defeated.'); return; }
 
-  // Build local combat state (HP for fight-back simulation)
-  var maxHp = (HP_MAP[ch.cls] || 100) + 20;
+  var c = vrChampion(ch);
   VR = {
     charIdx: VR.charIdx !== undefined ? VR.charIdx : 0,
     charName: ch.name,
     cls: ch.cls,
-    hp: maxHp,
-    maxHp: maxHp,
-    atkBonus: Math.round((ch.atkBonus||0) * (1 + VR_STR_BONUS)) + 8,
-    defBonus: ch.defBonus || 0,
+    level: c.level,
+    hp: c.maxHp,
+    maxHp: c.maxHp,
+    atk: c.atk,
+    atkBonus: c.atkBonus,
+    defBonus: c.defBonus,
+    critBonus: c.critBonus,
+    weapon: c.weapon,
     potions: 3,
-    hasAttacked: false, // track if they've dealt global damage this session
+    dealt: 0,
+    hasAttacked: false,
   };
-
+  resetGunState();
   goTo('vr-combat');
+  var log = document.getElementById('vrc-log'); if (log) log.innerHTML = '';
   renderVRCombat();
   playTrack('void-reaper');
-  say('You face the Void Reaper. Global HP: ' + state.currentHp.toLocaleString() + '. Your HP: ' + VR.hp + '. Attack deals ' + VR_PLAYER_DMG + ' to the shared boss. Coordinate with all players to bring it down.');
+  say('You face the Void Reaper as ' + ch.name + ', level ' + VR.level + '. Global HP: ' + state.currentHp.toLocaleString() + '. Your HP: ' + VR.hp + '. Bring it down together.');
 }
 
 function renderVRCombat() {
@@ -844,23 +895,18 @@ function renderVRCombat() {
   var globalTotal = state ? state.totalHp : VR_GLOBAL_HP;
   var bpct = Math.max(0, Math.round((globalHp / globalTotal) * 100));
   var ppct = Math.max(0, Math.round((VR.hp / VR.maxHp) * 100));
-
-  // Phase based on global HP %
-  var phase = 1;
-  if (bpct <= 66 && bpct > 33) phase = 2;
-  if (bpct <= 33) phase = 3;
+  var phase = vrPhaseOf(globalHp, globalTotal);
   VR.phase = phase;
 
   var phaseEl = document.getElementById('vrc-phase');
   if (phaseEl) {
-    var phaseText = phase === 1 ? 'Phase 1 — The Void Watches' : phase === 2 ? 'Phase 2 — The Void Hungers' : 'Final Phase — The Void Consumes';
-    phaseEl.textContent = phaseText;
+    phaseEl.textContent = phase === 1 ? 'Phase 1 — The Void Watches' : phase === 2 ? 'Phase 2 — The Void Hungers' : 'Final Phase — The Void Consumes';
   }
 
   document.getElementById('vrc-boss-name').textContent = '🌑 The Void Reaper';
   document.getElementById('vrc-boss-hp').textContent = globalHp.toLocaleString() + ' / ' + globalTotal.toLocaleString() + ' HP (Global)';
   document.getElementById('vrc-boss-bar-fill').style.width = bpct + '%';
-  document.getElementById('vrc-player-hp').textContent = VR.hp + ' / ' + VR.maxHp + ' HP';
+  document.getElementById('vrc-player-hp').textContent = VR.charName + ' · Lv ' + VR.level + ' · ' + VR.hp + ' / ' + VR.maxHp + ' HP · dealt ' + (VR.dealt || 0).toLocaleString();
   document.getElementById('vrc-player-bar-fill').style.width = ppct + '%';
 
   var potCount = document.getElementById('vrc-potion-count');
@@ -870,161 +916,217 @@ function renderVRCombat() {
     healBtn.style.opacity = (VR.potions || 0) > 0 ? '1' : '0.4';
     healBtn.setAttribute('aria-label', 'Use a health potion. ' + (VR.potions||0) + ' remaining.');
   }
+  updateVRGunButton();
+}
+
+function vrLog(text, color) {
+  var log = document.getElementById('vrc-log');
+  if (!log) return;
+  var e = document.createElement('div');
+  e.style.color = color || '#a0e0ff';
+  e.textContent = text;
+  log.insertBefore(e, log.firstChild);
+}
+
+// The Reaper's answer: by your level (18–32 at level 1, about five times
+// that at level 50), harder in later phases, less through your defense (up
+// to 60% blocked), and 35% of it when you defend.
+function vrCounter(defending) {
+  var raw = rnd(18, 32) * (1 + 0.08 * Math.max(0, VR.level - 1));
+  if (VR.phase === 2) raw *= 1.25;
+  if (VR.phase === 3) raw *= 1.5;
+  var hit = Math.round(raw);
+  var def = (VR.defBonus || 0) + (defending ? 4 : 0);
+  hit = Math.max(1, hit - Math.min(def, Math.floor(hit * 0.6)));
+  if (defending) hit = Math.max(1, Math.round(hit * 0.35));
+  VR.hp = Math.max(0, VR.hp - hit);
+  var line = defending ? '🛡 Defended — the Reaper hits you for ' + hit + '. Your HP: ' + VR.hp + '.' : 'The Void Reaper strikes — ' + hit + ' damage! Your HP: ' + VR.hp + '.';
+  vrLog(line, '#ff6666');
+  return line;
 }
 
 function vrHeal() {
   if ((VR.potions || 0) <= 0) {
     say('No potions remaining. Fight on.');
-    var log = document.getElementById('vrc-log');
-    if (log) { var e = document.createElement('div'); e.style.color='#ff4444'; e.textContent='No potions left!'; log.insertBefore(e,log.firstChild); }
+    vrLog('No potions left!', '#ff4444');
     return;
   }
   var healAmt = Math.round(VR.maxHp * 0.35);
   VR.hp = Math.min(VR.maxHp, VR.hp + healAmt);
   VR.potions--;
-  var log = document.getElementById('vrc-log');
-  if (log) { var e = document.createElement('div'); e.style.color='#44ff88'; e.textContent='🧪 Potion used — +' + healAmt + ' HP. HP: ' + VR.hp + '/' + VR.maxHp + '. Potions left: ' + VR.potions + '.'; log.insertBefore(e,log.firstChild); }
-  say('Potion used. Healed ' + healAmt + ' HP. Now at ' + VR.hp + ' HP. ' + VR.potions + ' potions remaining.');
-  // Boss counterattacks even on heal
-  var bAtk = rnd(14, 24);
-  if (VR.phase === 2) bAtk = Math.round(bAtk * 1.15);
-  if (VR.phase === 3) bAtk = Math.round(bAtk * 1.30);
-  VR.hp = Math.max(0, VR.hp - bAtk);
-  if (log) { var e2 = document.createElement('div'); e2.style.color='#ff6666'; e2.textContent='The Void Reaper strikes — ' + bAtk + ' damage!'; log.insertBefore(e2,log.firstChild); }
+  vrLog('🧪 Potion used — +' + healAmt + ' HP. Potions left: ' + VR.potions + '.', '#44ff88');
+  var line = vrCounter(false);
+  say('Potion used. Healed ' + healAmt + ' HP. ' + line + ' ' + VR.potions + ' potions remaining.');
   renderVRCombat();
   if (VR.hp <= 0) vrDeath();
 }
 
-function vrAttack(type) {
-  if (_vrCooldown) return;
-  var log = document.getElementById('vrc-log');
+// Your blow: your attack roll with every bonus, crits, heavy and defend;
+// a gun shot uses the gun's damage. Returns { dmg, crit, missed, text }.
+function vrBlow(type, gun) {
+  if (type === 'gun') {
+    var g = Math.floor(Math.random() * (gun.dmgMax - gun.dmgMin + 1)) + gun.dmgMin;
+    g = Math.max(1, Math.round(g * (1 + (VR.atkBonus || 0) / 100)));
+    if (typeof prestigeHit === 'function') g = prestigeHit(g);
+    return { dmg: g, text: '🔫 ' + gun.name + ' fires! ' + g.toLocaleString() + ' damage!' };
+  }
+  var base = rnd(VR.atk[0], VR.atk[1]) + (VR.atkBonus || 0);
+  if (typeof prestigeHit === 'function') base = prestigeHit(base);
+  if (type === 'heavy') {
+    if (!(VR.weapon && VR.weapon.effect === 'weighted') && Math.random() < 0.30) return { dmg: 0, missed: true, text: 'Your heavy strike misses! The Reaper drifts aside.' };
+    var h = Math.round(base * 1.7);
+    return { dmg: h, text: '💥 Heavy strike — ' + h.toLocaleString() + ' damage!' };
+  }
+  if (type === 'defend') {
+    var d = Math.round(base * 0.5);
+    return { dmg: d, text: '🛡 Defended and struck back — ' + d.toLocaleString() + ' damage!' };
+  }
+  var crit = Math.random() < 0.10 + (VR.critBonus || 0) + (VR.weapon && VR.weapon.effect === 'keen' ? 0.05 : 0);
+  var a = crit ? Math.round(base * 1.8) : base;
+  return { dmg: a, crit: crit, text: crit ? 'CRITICAL HIT! ' + a.toLocaleString() + ' damage!' : '⚔ Attack — ' + a.toLocaleString() + ' damage!' };
+}
+
+// A strike on the shared HP, as a transaction worked out from the
+// database's copy. Calls back with 'hit', 'killed', 'gone' or 'failed', and
+// the posts this strike earned (each once a cycle).
+function vrStrike(dmg, username, done) {
+  var ref = getVRRef();
+  if (!ref) { done('failed'); return; }
+  var posts = [], killed = false, cycle = 0;
+  ref.transaction(function(d) {
+    if (!d) return d;
+    var now = Date.now();
+    posts = []; killed = false;
+    var total = d.totalHp || VR_GLOBAL_HP;
+    var cur = d.currentHp !== undefined ? d.currentHp : total;
+    var expired = d.awakenedAt && (now - d.awakenedAt > VR_WINDOW_HOURS * 3600000);
+    if (!d.awake || d.defeated || expired || cur <= 0) return; // abort
+    cycle = d.countdownStart || 0;
+    var hp = Math.min(total, Math.max(0, cur - dmg));
+    var posted = d.posted || {};
+    var before = vrPhaseOf(cur, total), after = vrPhaseOf(hp, total);
+    if (hp > 0) {
+      if (before < 2 && after >= 2 && !posted.phase2) { posts.push('phase2'); posted.phase2 = true; }
+      if (before < 3 && after >= 3 && !posted.phase3) { posts.push('phase3'); posted.phase3 = true; }
+    } else {
+      killed = true;
+      d.defeated = true;
+      d.awake = false;
+      d.lastDefeatedCycle = cycle;
+      if (!posted.defeated) { posts.push('defeated'); posted.defeated = true; }
+    }
+    d.currentHp = hp;
+    d.killCount = (d.killCount || 0) + 1;
+    d.lastKiller = username;
+    d.posted = posted;
+    return d;
+  }, function(err, committed, snap) {
+    if (err) { console.warn('[VR] strike err:', err); done('failed', []); return; }
+    if (!committed) { done('gone', []); return; }
+    // You struck in this cycle: you're owed the reward if it falls.
+    DDStore.setItem('dd_vr_struck_cycle', String(Math.floor(cycle)));
+    var hpNow = snap && snap.val() ? snap.val().currentHp : 0;
+    posts.forEach(function(p) {
+      if (p === 'phase2') vrSendSystemChat('⚡ Phase 2 — The Void Hungers. HP: ' + hpNow.toLocaleString() + '. Keep pushing!');
+      if (p === 'phase3') vrSendSystemChat('🔥 FINAL PHASE — The Void Consumes. ' + hpNow.toLocaleString() + ' HP remaining. Finish it!');
+      if (p === 'defeated') vrSendSystemChat('🌑 ' + username + ' dealt the killing blow! The Void Reaper has been defeated. Everyone who struck earns ' + VR_GOLD_REWARD.toLocaleString() + ' gold + ' + VR_COIN_REWARD + ' Mystery Coins. The cycle resets.');
+    });
+    done(killed ? 'killed' : 'hit', posts);
+  }, false);
+}
+
+function vrAttack(type, gun) {
+  if (_vrCooldown || VR.hp === undefined || VR.hp <= 0) return;
   var state = getVRState();
-  if (!state || state.currentHp <= 0) {
+  if (!state || !state.awake || state.currentHp <= 0) {
     say('The Void Reaper has already fallen.');
     return;
   }
-
   _vrCooldown = true;
-  setTimeout(function() { _vrCooldown = false; }, 1200);
+  var username = chatGetUsername() || VR.charName || ('Player#' + Math.floor(Math.random()*9000+1000));
+  var blow = vrBlow(type, gun);
+  vrLog(blow.text, blow.crit ? '#ffdd44' : '#a0e0ff');
 
-  // Local flavor damage (for feedback)
-  var base = rnd(12, 20) + VR.atkBonus;
-  if (type === 'heavy') base = Math.round(base * 1.6);
-  if (type === 'defend') base = Math.round(base * 0.4);
-
-  // Global damage always = VR_PLAYER_DMG (fixed per spec)
-  var globalDmg = VR_PLAYER_DMG;
-  if (type === 'heavy') globalDmg = Math.round(VR_PLAYER_DMG * 1.2);
-
-  var username = chatGetUsername() || ('Player#' + Math.floor(Math.random()*9000+1000));
-  var msg = type === 'heavy' ? '💥 Heavy strike — ' + globalDmg.toLocaleString() + ' damage to the Void Reaper!' :
-            type === 'defend' ? '🛡 Defended and struck back — ' + globalDmg.toLocaleString() + ' damage!' :
-            '⚔ Attack — ' + globalDmg.toLocaleString() + ' damage!';
-
-  if (log) {
-    var entry = document.createElement('div');
-    entry.style.color = '#a0e0ff';
-    entry.textContent = msg;
-    log.insertBefore(entry, log.firstChild);
+  function after(extra) {
+    _vrCooldown = false;
+    var line = vrCounter(type === 'defend');
+    renderVRCombat();
+    say(blow.text + (extra ? ' ' + extra : '') + ' ' + line + ' Global HP: ' + getVRState().currentHp.toLocaleString() + '.');
+    if (VR.hp <= 0) vrDeath();
   }
+  if (blow.missed || blow.dmg <= 0) { after(''); return; }
 
-  // Write global damage to RTDB atomically
-  var ref = getVRRef();
-  if (ref) {
-    var newHp = Math.max(0, (state.currentHp || 0) - globalDmg);
-    var updates = {
-      currentHp: newHp,
-      killCount: (state.killCount || 0) + 1,
-      lastKiller: username,
-    };
+  vrStrike(blow.dmg, username, function(result, posts) {
+    if (result === 'failed') { _vrCooldown = false; say("Your strike didn't reach the Void. Check your connection and try again."); return; }
+    if (result === 'gone') { _vrCooldown = false; say('The Void Reaper has already fallen.'); goTo('void-reaper'); renderVRScreen(); return; }
     VR.hasAttacked = true;
+    VR.dealt = (VR.dealt || 0) + blow.dmg;
+    if (result === 'killed') { _vrCooldown = false; vrVictory(true); return; }
+    var extra = '';
+    if (posts.indexOf('phase2') >= 0) { vrLog('⚡ Phase 2 — The Void Hungers!', '#ff8844'); extra = 'Phase 2. The Void Hungers.'; }
+    if (posts.indexOf('phase3') >= 0) { vrLog('🔥 FINAL PHASE — The Void Consumes!', '#ff4444'); extra = 'Final phase. The Void Consumes.'; }
+    after(extra);
+  });
+}
 
-    if (newHp <= 0) {
-      // Killing blow
-      updates.defeated = true;
-      updates.awake = false;
-      updates.currentHp = 0;
-      ref.update(updates).then(function() {
-        vrVictory(true); // isKillingBlow = true
-      }).catch(function(err) {
-        console.warn('[VR] attack write err:', err);
-        vrVictory(false);
-      });
-    } else {
-      ref.update(updates).catch(function(err) {
-        console.warn('[VR] attack write err:', err);
-      });
-      // Phase announcements
-      var newPct = Math.round((newHp / (state.totalHp || VR_GLOBAL_HP)) * 100);
-      if (newPct <= 66 && (state.currentHp / state.totalHp) > 0.66) {
-        vrSendSystemChat('⚡ Phase 2 — The Void Hungers. HP: ' + newHp.toLocaleString() + '. Keep pushing!');
-        if (log) { var p2 = document.createElement('div'); p2.style.color='#ff8844'; p2.textContent='⚡ Phase 2 — The Void Hungers!'; log.insertBefore(p2,log.firstChild); }
-        say('Phase 2. The Void Hungers. Keep attacking.');
-      } else if (newPct <= 33 && (state.currentHp / state.totalHp) > 0.33) {
-        vrSendSystemChat('🔥 FINAL PHASE — The Void Consumes. ' + newHp.toLocaleString() + ' HP remaining. Finish it!');
-        if (log) { var p3 = document.createElement('div'); p3.style.color='#ff4444'; p3.textContent='🔥 FINAL PHASE — The Void Consumes!'; log.insertBefore(p3,log.firstChild); }
-        say('Final phase. The Void Consumes. Give everything.');
-      }
-    }
+// ── GUN in the Void Reaper fight ──
+function updateVRGunButton() {
+  var btn = document.getElementById('vrc-gun');
+  if (!btn) return;
+  var gun = getEquippedGun();
+  if (!gun) { btn.style.display = 'none'; return; }
+  btn.style.display = '';
+  if (_gunState.onCooldown) {
+    btn.disabled = true;
+    btn.textContent = '🔫 Reloading... ' + _gunState.cooldownSeconds + 's';
+  } else if (_gunState.charged && _gunState.shotsLeft > 0) {
+    btn.disabled = false;
+    btn.textContent = '🔫 Fire' + (_gunState.shotsLeft > 1 ? ' (' + _gunState.shotsLeft + ' left)' : '');
+  } else {
+    btn.disabled = false;
+    btn.textContent = '🔫 Charge ' + gun.name;
   }
+  btn.setAttribute('aria-label', btn.textContent);
+}
 
-  say(msg + ' Global HP: ' + Math.max(0, (state.currentHp||0) - globalDmg).toLocaleString() + '.');
-
-  // Boss counterattacks (local HP only, for gameplay tension)
-  var bAtk = rnd(18, 32);
-  if (VR.phase === 2) bAtk = Math.round(bAtk * 1.25);
-  if (VR.phase === 3) bAtk = Math.round(bAtk * 1.5);
-  if (type === 'defend') bAtk = Math.round(bAtk * 0.35);
-
-  VR.hp = Math.max(0, VR.hp - bAtk);
-  if (log) {
-    var bEntry = document.createElement('div');
-    bEntry.style.color = '#ff6666';
-    bEntry.textContent = type === 'defend' ? '🛡 Defended — reduced to ' + bAtk + ' damage. Your HP: ' + VR.hp + '.' : 'The Void Reaper strikes — ' + bAtk + ' damage! Your HP: ' + VR.hp + '.';
-    log.insertBefore(bEntry, log.firstChild);
+function vrGunAction() {
+  var gun = getEquippedGun();
+  if (!gun || _gunState.onCooldown || _vrCooldown) return;
+  if (!_gunState.charged) {
+    _gunState.charged = true;
+    _gunState.shotsLeft = gun.shots;
+    _playGunSfx('charge');
+    vrLog('🔫 ' + gun.name + ' charged. Ready to fire.');
+    say(gun.name + ' charged. Ready to fire. ' + gun.shots + ' shot' + (gun.shots > 1 ? 's' : '') + '.');
+    updateVRGunButton();
+    return;
   }
-  renderVRCombat();
-
-  if (VR.hp <= 0 && (state.currentHp - globalDmg) > 0) {
-    vrDeath();
-  }
+  if (_gunState.shotsLeft <= 0) return;
+  _gunState.shotsLeft--;
+  _playGunSfx('shot');
+  if (_gunState.shotsLeft <= 0) { _gunState.charged = false; startGunCooldown(gun.cooldown); }
+  vrAttack('gun', gun);
+  updateVRGunButton();
 }
 
 function vrVictory(isKillingBlow) {
-  // Award rewards to this player
-  addCoinsToWallet(VR_COIN_REWARD);
-  var chIdx = VR.charIdx !== undefined ? VR.charIdx : 0;
-  var ch = CHARS[chIdx];
-  // (the gold went onto the character, where nothing reads it)
-  addGlobalGold(VR_GOLD_REWARD);
-
-  incrementAchievementStat('voidReaperDefeated', 1);
-  checkAchievements();
-
-  // Killing blow system chat
-  if (isKillingBlow) {
-    var username = chatGetUsername() || 'A warrior';
-    vrSendSystemChat('🌑 ' + username + ' dealt the killing blow! The Void Reaper has been defeated. All attackers earn ' + VR_GOLD_REWARD.toLocaleString() + ' gold + ' + VR_COIN_REWARD + ' Mystery Coins. The cycle resets.');
-  }
-
-  // Update victory screen reward text
+  // The reward comes from vrCollectReward, for everyone who struck.
+  vrCollectReward();
   var rewardEl = document.getElementById('vr-victory-reward');
-  if (rewardEl) rewardEl.textContent = '+' + VR_GOLD_REWARD.toLocaleString() + ' gold and +' + VR_COIN_REWARD + ' Mystery Coins awarded.';
-
+  if (rewardEl) rewardEl.textContent = '+' + VR_GOLD_REWARD.toLocaleString() + ' gold and +' + VR_COIN_REWARD + ' Mystery Coins for you and everyone who struck.';
   goTo('void-reaper-victory');
   setTimeout(function() {
     var btn = document.querySelector('#screen-void-reaper-victory .menu-btn');
     if (btn) btn.focus();
   }, 200);
-  speakCritical('Victory! The Void Reaper has been defeated! You earned ' + VR_GOLD_REWARD.toLocaleString() + ' gold and ' + VR_COIN_REWARD + ' Mystery Coins. The dungeons are safe. For now.');
-
-  // Start new cycle after 10 seconds
-  setTimeout(function() { vrRestartCycle(); }, 10000);
+  speakCritical('Victory! You dealt the killing blow. The Void Reaper has been defeated! You and everyone who struck earn ' + VR_GOLD_REWARD.toLocaleString() + ' gold and ' + VR_COIN_REWARD + ' Mystery Coins. The dungeons are safe. For now.');
+  // The next client to look restarts the cycle (in a transaction).
+  setTimeout(function() { vrCheckServerTransitions(); }, 3000);
 }
 
 function vrDeath() {
   goTo('void-reaper-death');
-  say('You have fallen. Your damage to the global boss carries on. Return and attack again — every hit counts.');
+  say('You have fallen. You dealt ' + (VR.dealt || 0).toLocaleString() + '. Your damage to the global boss carries on. Return and attack again — every hit counts.');
 }
 
 // ── VR SCREEN CHAT (reuses global chat, filtered to VR context) ──

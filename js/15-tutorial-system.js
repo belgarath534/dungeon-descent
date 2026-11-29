@@ -1923,26 +1923,51 @@ function devForceMedusa() {
 function devAwakeVoidReaper() {
   var ref = getVRRef();
   if (!ref) { say('RTDB not connected.'); return; }
-  ref.update({
-    awake: true,
-    awakenedAt: Date.now(),
-    currentHp: VR_GLOBAL_HP,
-    totalHp: VR_GLOBAL_HP,
-    defeated: false,
-    killCount: 0,
-    lastKiller: null,
-  }).then(function() {
+  ref.transaction(function(d) {
+    d = d || {};
+    var hp = vrNextHp(d);
+    return vrApply(d, { awake: true, awakenedAt: Date.now(), currentHp: hp, totalHp: hp, defeated: false,
+                        killCount: 0, lastKiller: null, posted: { awake: true } });
+  }, null, false).then(function() {
     say('Dev: Void Reaper force-awakened in RTDB. All players can now see it.');
     setEvent('good', 'Dev: Void Reaper awakened globally.');
   }).catch(function(e) { say('Dev: RTDB write failed. ' + e.message); });
 }
 
+// Asks first: it resets the boss for every player, and the reset is noted
+// with this platform and version.
 function devResetVoidReaper() {
   var ref = getVRRef();
   if (!ref) { say('RTDB not connected.'); return; }
-  vrRestartCycle();
-  say('Dev: Void Reaper reset. New countdown started for all players.');
-  setEvent('good', 'Dev: Void Reaper global reset.');
+  if (!confirm('Reset the Void Reaper for every player? It goes back to sleep for 7 to 20 days, and anyone fighting it now loses the fight.')) {
+    say('Reset cancelled.');
+    return;
+  }
+  vrRestartCycle('Dev Tools reset').then(function(ok) {
+    say(ok ? 'Dev: Void Reaper reset. New countdown started for all players.' : 'Dev: the Void Reaper write failed.');
+    if (ok) setEvent('good', 'Dev: Void Reaper global reset.');
+  }).catch(function(e) { say('Dev: RTDB write failed. ' + e.message); });
+}
+
+// The HP for every cycle from now on. If it's awake, its health keeps the
+// same share of the new total.
+function devSetVoidReaperHp() {
+  var ref = getVRRef();
+  if (!ref) { say('RTDB not connected.'); return; }
+  var el = document.getElementById('dev-vr-hp');
+  var hp = parseInt(String(el && el.value || '').replace(/[^0-9]/g, ''), 10);
+  if (!hp) { say('Type the HP as a number, like 2000000.'); return; }
+  hp = vrClampHp(hp);
+  ref.transaction(function(d) {
+    d = d || {};
+    var total = d.totalHp || VR_GLOBAL_HP, cur = d.currentHp !== undefined ? d.currentHp : total;
+    d.configuredHp = hp;
+    d.currentHp = (d.awake && !d.defeated) ? Math.max(1, Math.round(cur / total * hp)) : hp;
+    d.totalHp = hp;
+    return d;
+  }, null, false).then(function(r) {
+    say(r.committed ? 'Dev: Void Reaper HP set to ' + hp.toLocaleString() + ' for this and every new cycle.' : 'Dev: the Void Reaper write failed.');
+  }).catch(function(e) { say('Dev: RTDB write failed. ' + e.message); });
 }
 
 function devUnlockAll() {
