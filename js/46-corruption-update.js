@@ -710,7 +710,7 @@ function cuEnchantNow(entry, id, free) {
   it.enchants = have.concat([id]);
   cuSaveGear(entry);
   if (it.enchants.length >= 3) { DDStore.setItem('dd_cu_spellforged', '1'); try { checkAchievements(); } catch (e) {} }
-  try { var a = new Audio((window.Capacitor ? '' : 'audio/') + 'sfx-enchant.mp3'); a.volume = (AUD && AUD.sfxVol) || 0.8; a.play().catch(function() {}); } catch (e) { try { sfx('sfx-unlock'); } catch (e2) {} }
+  try { var a = new Audio('audio/sfx-enchant.mp3'); a.volume = (AUD && AUD.sfxVol) || 0.8; a.play().catch(function() {}); } catch (e) { try { sfx('sfx-unlock'); } catch (e2) {} }
   return k.icon + ' ' + it.name + ' is enchanted with ' + k.name + '. ' + k.desc;
 }
 function cuSanctumAdd(id) {
