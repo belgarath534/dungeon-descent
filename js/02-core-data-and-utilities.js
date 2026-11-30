@@ -148,6 +148,14 @@ function loadAudioBuffer(url, cache, key, callback) {
       return AUD.ctx.decodeAudioData(ab);
     })
     .then(function(buffer) {
+      // Keep only the track just decoded. A decoded track is raw audio, about
+      // 60MB for a 3-minute song and 200MB for the longest; keeping every one
+      // ever played filled the memory of Android phones until the system
+      // closed the game (often on the way back to the menu). Switching back
+      // to a track decodes it again from the file (cached by the browser).
+      if (cache === AUD.buffers) {
+        Object.keys(cache).forEach(function(k) { if (k !== key) delete cache[k]; });
+      }
       cache[key] = buffer;
       callback(buffer);
     })
@@ -185,6 +193,12 @@ var _AUDIO_END  = '';
 var _AUDIO_LOCAL = 'audio/';
 var _AUDIO_R2 = 'https://pub-a22a05b8dcb64f86b6bbb814578b93e4.r2.dev/';
 
+// 12.2.1: the FesliyanStudios boss tracks (YouTube copyright claims) were
+// replaced with CC0 / CC-BY music under the same file names.
+var _AUDIO_VERSIONS = {
+  'music-boss.mp3': 2, 'music-frosthold-boss.mp3': 2,
+  'music-infernal-boss.mp3': 2, 'music-time-descender.mp3': 2
+};
 function _audioUrl(filename) {
   // The iOS app bundles every track locally (www/audio/, synced into the
   // native app by `npx cap sync ios`) so the game has real audio with zero
@@ -192,7 +206,10 @@ function _audioUrl(filename) {
   // The web build at dungeon-descent.org doesn't ship 275MB of audio to
   // every visitor, so it keeps streaming from Cloudflare R2 as before.
   if (window.Capacitor) return _AUDIO_LOCAL + filename;
-  return _AUDIO_R2 + filename;
+  // Replaced files keep their names, so browsers that saved the old copy kept
+  // playing it. A new ?v= makes them fetch the new one.
+  var v = _AUDIO_VERSIONS[filename];
+  return _AUDIO_R2 + filename + (v ? '?v=' + v : '');
 }
 
 var TRACK_FILES = {
@@ -281,6 +298,13 @@ var TRACK_FILES = {
   'shadow-battle':      _audioUrl('music-shadow-battle.mp3'),
   'ambient-shadow':     _audioUrl('ambient-shadow.mp3'),
   'shadow-stalker':     _audioUrl('shadow-world-thriller-score.mp3'), // Stalker Floor tension music
+  // ── THE SKY RUINS ──
+  'skyruins1':          _audioUrl('music-skyruins1.mp3'),
+  'skyruins2':          _audioUrl('music-skyruins2.mp3'),
+  'skyruins3':          _audioUrl('music-skyruins3.mp3'),
+  'skyruins-boss':      _audioUrl('music-skyruins-boss.mp3'),
+  'skyruins-battle':    _audioUrl('music-skyruins-battle.mp3'),
+  'ambient-sky':        _audioUrl('ambient-sky.mp3'),
 };
 
 // Ambient sound tracks per dungeon
@@ -295,6 +319,7 @@ var AMBIENT_FILES = {
   'infernal':   _audioUrl('ambient-infernal.mp3'),
   'abyssal':    _audioUrl('ambient-abyssal.mp3'),
   'shadow':     _audioUrl('ambient-shadow.mp3'),
+  'sky':        _audioUrl('ambient-sky.mp3'),
   'mine':       _audioUrl('music-mine-ambient.mp3')
 };
 var _ambientTrack = null;
@@ -360,6 +385,12 @@ function exploTrackForFloor(floor) {
     if (floor >= 10)              return 'shadow-boss';
     return 'shadow1';
   }
+  if (dungeon === 'The Sky Ruins') {
+    if (floor <= 3)               return 'skyruins1';
+    if (floor >= 4 && floor <= 6) return 'skyruins2';
+    if (floor >= 7 && floor <= 9) return 'skyruins3';
+    return 'skyruins-boss';
+  }
   if (floor === 1)               return 'floor1';
   if (floor >= 2 && floor <= 4)  return 'floor2';
   if (floor >= 5 && floor <= 6)  return 'floor3';
@@ -378,6 +409,7 @@ function battleTrack() {
   if (DS && DS.dungeon === 'The Infernal Descent')   return 'infernal-battle';
   if (DS && DS.dungeon === 'The Abyssal Deep')         return 'abyssal-battle';
   if (DS && DS.dungeon === 'The Shadow World')         return 'shadow-battle';
+  if (DS && DS.dungeon === 'The Sky Ruins')            return 'skyruins-battle';
   return 'battle';
 }
 
@@ -451,7 +483,11 @@ function loadAudio() {
    'sfx-enemy-horror','sfx-enemy-beast','sfx-enemy-demon','sfx-enemy-leviathan','sfx-enemy-shadow',
    'sfx-boss-undead','sfx-boss-fire','sfx-boss-ice','sfx-boss-aquatic',
    'sfx-boss-horror','sfx-boss-beast','sfx-boss-demon','sfx-boss-leviathan','sfx-boss-shadow',
-   'sfx-ach-gold','sfx-ach-silver','sfx-ach-special'];
+   'sfx-ach-gold','sfx-ach-silver','sfx-ach-special',
+   // The Sky Ruins (12.3)
+   'sfx-poison-bubble','sfx-poison-tick','sfx-flask-shatter','sfx-spore-burst','sfx-spore-cough',
+   'sfx-vine-creak','sfx-leaves-rustle','sfx-plant-hiss','sfx-wind-gust','sfx-wings-glide','sfx-fall',
+   'sfx-gadget-build','sfx-gadget-click','sfx-steam-vent','sfx-goliath-stomp','sfx-boss-bloom-roar'];
 
   // Most sfx are hosted as .mp3 — these specific ones are .wav on the host.
   var SFX_WAV_NAMES = ['sfx-ach-special', 'sfx-footstep'];
@@ -673,8 +709,30 @@ function _playTrackFallback(name, url) {
   }
 }
 
+// Hover clicks on menu buttons. Touch screens send "mouse" hover events while
+// a finger touches and scrolls, dozens a second; each one started another
+// copy of the click, and on Android (a Galaxy S25) the pile of sounds went on
+// for 5-10 seconds and then crashed the app. Now: none right after a touch,
+// one per button, and at most one every 120 ms.
+var _hoverLastAt = 0, _hoverLastEl = null, _lastTouchAt = 0;
+try {
+  document.addEventListener('touchstart', function() { _lastTouchAt = Date.now(); }, { passive: true, capture: true });
+  document.addEventListener('touchmove', function() { _lastTouchAt = Date.now(); }, { passive: true, capture: true });
+} catch (e) {}
+// No hover sounds on phones, tablets or the Android app: TalkBack's explore
+// by touch sends hover events (not touches) as a finger moves over the menu,
+// so every button crossed played a click, and they piled up until the app
+// crashed (Galaxy S25 report).
+var _noHoverSounds = !!(window.Capacitor || (window.matchMedia && (matchMedia('(hover: none)').matches || matchMedia('(pointer: coarse)').matches)));
 function sfxHover(e) {
-  if (e.target && e.target.classList.contains('menu-btn')) sfx('sfx-hover');
+  if (_noHoverSounds) return;
+  var t = e.target && e.target.closest ? e.target.closest('.menu-btn') : null;
+  if (!t) return;
+  var now = Date.now();
+  if (now - _lastTouchAt < 1500) return;
+  if (t === _hoverLastEl || now - _hoverLastAt < 120) return;
+  _hoverLastEl = t; _hoverLastAt = now;
+  sfx('sfx-hover');
 }
 
 function playAmbient(key) {
@@ -725,11 +783,18 @@ function getAmbientKey() {
   if (DS.dungeon === 'The Infernal Descent')   return 'infernal';
   if (DS.dungeon === 'The Abyssal Deep')         return 'abyssal';
   if (DS.dungeon === 'The Shadow World')         return 'shadow';
+  if (DS.dungeon === 'The Sky Ruins')            return 'sky';
   return 'crypt';
 }
 
+var _sfxLastAt = {};
 function sfx(n) {
   if (!AUD.sfxOn) return;
+  // Safety net: the same sound at most once every 60 ms, so nothing can pile
+  // up dozens of copies of one sound (see sfxHover).
+  var _now = Date.now();
+  if (_sfxLastAt[n] && _now - _sfxLastAt[n] < 60) return;
+  _sfxLastAt[n] = _now;
   try {
     // Use Howler if available (fixes iOS volume control)
     if (window.Howl && AUD.howls && AUD.howls[n]) {
@@ -916,15 +981,23 @@ function goTo(id) {
     keepAwakeOff(); // allow sleep when back at menu
     cancelComebackNotif();
     if (!_notifScheduled) setTimeout(function(){ scheduleAllNotifications(); }, 2000);
-    initGooglePlayGames();
-    initAdMob();
-    initIAP();
-    initStatusBar();
-    initNetwork();
-    initShakeToAttack();
-    initScreenReader();
+    // The phone's native features are set up once per launch. They ran on
+    // every return to the menu: Play Billing and the ad SDK were started
+    // again while running (closing the Android app on the way back to the
+    // menu), and each time another purchase handler (coins given once per
+    // handler), network and back-button listener was added.
+    if (!window._ddNativeInitDone) {
+      window._ddNativeInitDone = true;
+      initGooglePlayGames();
+      initAdMob();
+      initIAP();
+      initStatusBar();
+      initNetwork();
+      initShakeToAttack();
+      initScreenReader();
+      initBackButton(); // handle Android back button properly
+    }
     clearBadge();
-    initBackButton(); // handle Android back button properly
     setTimeout(function(){ updateMenuEnemyCount(); }, 500);
     // Show badge if daily dungeon not completed today
     var _dailySeed = typeof _getDailyDungeonSeed === 'function' ? _getDailyDungeonSeed() : null;
@@ -1177,7 +1250,7 @@ function confirmQuit() {
 //═════════════════
 // CHARACTER STORAGE
 //═════════════════
-var MAX_CHARS = 10;
+var MAX_CHARS = Infinity; // 12.3: unlimited character slots (js/28 warns near the cloud size limit)
 var CHARS = []; // real value hydrated in the DDStore.whenReady() callback further down
 
 // ── GLOBAL GOLD SYSTEM ──

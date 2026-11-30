@@ -77,12 +77,23 @@ function csApply(data, message) {
     username: 'dd_username', titleTag: 'dd_title_tag', srPromptSeen: 'dd_sr_prompt_seen', accessSettings: 'dd_access' };
   Object.keys(old).forEach(function(f) { if (data[f]) full[old[f]] = data[f]; });
   Object.keys(full).forEach(function(k) { if (csSynced(k) && typeof full[k] === 'string') DDStore.setItem(k, full[k]); });
-  // Loading isn't progress: this browser now matches the cloud.
-  var mark = String(csNum(data.savedAt));
+  // Loading isn't progress: this browser now matches the cloud. An old cloud
+  // save has no savedAt: mark it 1, not 0. With 0, the next page load saw an
+  // unsynced browser again, loaded the same save and reloaded, forever (the
+  // "Migration complete" screen over and over).
+  var mark = String(csNum(data.savedAt) || 1);
   DDStore.setItem(CS.lastKey, mark);
   DDStore.setItem(CS.dirtyKey, mark);
   try { DDStore.flushNow(); } catch (e) {}
   try { sessionStorage.setItem('dd_sync_message', message || 'Loaded your newer save from your other device.'); } catch (e) {}
+  // Safety net: never reload twice within 30 seconds, whatever the reason.
+  var lastReload = 0;
+  try { lastReload = Number(sessionStorage.getItem('dd_sync_reloaded_at')) || 0; } catch (e) {}
+  if (Date.now() - lastReload < 30000) {
+    console.warn('[sync] skipped a second reload in a row; the save is loaded, refresh by hand if anything looks old');
+    return;
+  }
+  try { sessionStorage.setItem('dd_sync_reloaded_at', String(Date.now())); } catch (e) {}
   setTimeout(function() { location.reload(); }, 600);
 }
 
@@ -100,11 +111,24 @@ async function csPush(silent) {
   };
   var full = csFull();
   if (full) { data.full = full; data.savedAt = savedAt; data.savedBy = 'web'; }
+  // 12.3: character slots are unlimited, but a cloud save is one record of
+  // at most 1 MB. Warn while there's still room.
+  var bytes = 0;
+  Object.keys(data).forEach(function(k) { if (typeof data[k] === 'string') bytes += new Blob([data[k]]).size; });
+  if (bytes > 850000 && !window._csWarnedSize) {
+    window._csWarnedSize = true;
+    say('Your save is close to the cloud\'s size limit. Delete characters you don\'t play any more, or the cloud backup will stop working.');
+    try { showToast('☁️ Your save is almost too big for the cloud. Delete old characters.', 'gold'); } catch (e) {}
+  }
   try {
     await window._fbDb.collection('saves').doc(user.uid).set(data, { merge: true });
     if (full) DDStore.setItem(CS.lastKey, String(savedAt));
     return true;
-  } catch (e) { console.warn('[sync] upload failed', e); return false; }
+  } catch (e) {
+    console.warn('[sync] upload failed', e);
+    if (bytes > 1000000) say('Your save is too big for the cloud: ' + Math.round(bytes / 1000) + ' KB of 1,000. Delete characters you don\'t play any more, then sync again.');
+    return false;
+  }
 }
 
 function csAsk(data) {
