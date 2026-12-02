@@ -282,7 +282,8 @@ function checkUsername(name) {
   name = name.trim();
   if (name.length < 3) return 'Username must be at least 3 characters.';
   if (name.length > 20) return 'Username must be 20 characters or fewer.';
-  if (!/^[A-Za-z0-9_]+$/.test(name)) return 'Username can only contain letters, numbers, and underscores.';
+  // 12.4.1: spaces between words too ("Dark Knight"), as in DD Chat.
+  if (!/^[A-Za-z0-9_]+( [A-Za-z0-9_]+)*$/.test(name)) return 'Username can only contain letters, numbers, underscores and single spaces between words.';
   return null;
 }
 

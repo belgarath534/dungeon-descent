@@ -1449,7 +1449,7 @@ var T = {
     'Optional label (e.g. Birthday, YouTube):': 'Etiqueta opcional (ex: Aniversário, YouTube):',
     'Your code:': 'Seu código:',
     'Choose Your Username': 'Escolha Seu Nome de Usuário',
-    'This is how you will appear on the global leaderboard. Letters, numbers and underscores only.': 'É assim que você vai aparecer no ranking global. Apenas letras, números e sublinhados.',
+    'This is how you will appear on the global leaderboard. Letters, numbers, underscores and spaces between words.': 'É assim que você vai aparecer no ranking global. Letras, números, sublinhados e espaços entre as palavras.',
     'Entering': 'Entrando',
     'You grow stronger.': 'Você se torna mais forte.',
     'ALLOCATE LEVEL POINTS —': 'ALOCAR PONTOS DE NÍVEL —',

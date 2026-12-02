@@ -74,7 +74,7 @@
   <!-- Username -->
   <section id="join" hidden aria-labelledby="join-h">
     <h2 id="join-h">Your username</h2>
-    <p id="join-text">Pick a username. It's how other players see you, here and in the game. 3 to 20 letters, numbers or underscores.</p>
+    <p id="join-text">Pick a username. It's how other players see you, here and in the game. 3 to 20 letters, numbers or underscores, with spaces between words if you like.</p>
     <form id="join-form" class="card">
       <label for="username">Username</label><input id="username" autocomplete="nickname" required>
       <div class="row" style="margin-top:10px"><button type="submit">Continue</button><button type="button" class="signout danger">Sign out</button></div>
@@ -249,7 +249,7 @@ import { getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDoc
   function usernameProblem(n) {
     if (n.length < 3) return 'A username needs at least 3 characters.';
     if (n.length > 20) return 'A username can have at most 20 characters.';
-    if (!/^[A-Za-z0-9_]+$/.test(n)) return 'A username can only have letters, numbers and underscores.';
+    if (!/^[A-Za-z0-9_]+( [A-Za-z0-9_]+)*$/.test(n)) return 'A username can only have letters, numbers, underscores and single spaces between words.';
     const low = n.toLowerCase();
     if (/(admin|moderator|developer|dungeondescent|official|staff|support)/.test(low) || ['dev', 'mod', 'leonardo'].includes(low))
       return "That name is kept for the Dungeon Descent team. Pick another.";
@@ -339,6 +339,8 @@ import { getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDoc
   onAuthStateChanged(auth, async (u) => {
     stopAll();
     S.user = u; S.member = null;
+    // The developer's announcements can be up to 20,000 characters (the rules allow it).
+    try { $('draft').maxLength = isDev() ? 20000 : 1000; } catch (e) {}
     if (!u) { show('signin'); return; }
     show('loading');
     const uid = u.uid;
