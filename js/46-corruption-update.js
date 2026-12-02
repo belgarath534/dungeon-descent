@@ -420,8 +420,10 @@ function cuAttackElement(e) {
     // 12.4.1: no one-shots. One hit takes at most 35% of your max HP (it has
     // already been taken off, so the rest is given back).
     try {
-      // 35% of your health a hit at most; 60% on Impossible (two hits can kill there).
-      var capHit = Math.max(1, Math.round((DS.maxHp || 100) * (DS.diff === 'Impossible' ? 0.60 : 0.35)));
+      // The most of your health one hit can take, by difficulty (as in the apps):
+      // 35% on Wanderer up to 60% on Impossible.
+      var capShare = { Ironblood: 0.40, Condemned: 0.45, Forsaken: 0.50, Nightmare: 0.55, Insane: 0.55, Impossible: 0.60 }[DS.diff] || 0.35;
+      var capHit = Math.max(1, Math.round((DS.maxHp || 100) * capShare));
       if (taken > capHit && typeof DS._cuHpTurn === 'number') {
         DS.hp = Math.max(0, Math.min(DS.maxHp, DS._cuHpTurn - capHit));
         taken = capHit;
