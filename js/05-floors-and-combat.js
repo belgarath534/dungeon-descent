@@ -629,6 +629,8 @@ function startCombat(isBoss) {
       isShapeshifter: bossTemplate.isShapeshifter || false,
       isEcho:     bossTemplate.isEcho     || false,
     };
+    // 12.1: a community dungeon's chosen boss wears this boss's strength.
+    if (DS._communityDungeon && typeof cdDressBoss === 'function') cdDressBoss(DS.enemy);
     // Shapeshifter — 4 phase boss, announce dramatically
     if (bossTemplate.isShapeshifter) {
       DS.enemy.fourPhase = true;
@@ -714,6 +716,7 @@ function startCombat(isBoss) {
       setTimeout(function() { sfx(_archetypeSfx); }, e.isBoss ? 400 : 300);
     }
   }
+  try { if (typeof listeningFoeBegin === 'function') listeningFoeBegin(DS.enemy); } catch (eLf) {}
 }
 
 var _combatBtnSafetyTimer = null;
@@ -891,6 +894,8 @@ function gunAction() {
     dmg = Math.round(dmg * (1 + (DS.atkBonus || 0) / 100));
     dmg = Math.max(1, dmg);
     if (typeof prestigeHit === 'function') dmg = prestigeHit(dmg);
+    // 12.2: the Tesla Coil builds charge with every shot in a row.
+    if (typeof gunShotDamage === 'function') dmg = gunShotDamage(gun, dmg);
 
     DS.enemy.hp = Math.max(0, DS.enemy.hp - dmg);
     updateEnemyBar();
@@ -898,10 +903,13 @@ function gunAction() {
     DS._floorBestHit = Math.max(DS._floorBestHit || 0, dmg);
     trackGlobalStat('totalDmgDealt', dmg);
 
-    _playGunSfx('shot');
+    // 12.2: every gun has its own sound.
+    if (typeof playGunShot === 'function') playGunShot(gun.id); else _playGunSfx('shot');
     addLog('🔫 ' + gun.name + ' fires! ' + dmg + ' damage!');
     say(gun.name + ' fires for ' + dmg + ' damage.');
     addRunLog('Shot ' + DS.enemy.name + ' for ' + dmg + ' with ' + gun.name + '.', 'good');
+    // 12.2: pin, burn, spread and the coil's charge.
+    if (typeof gunShotEffect === 'function') gunShotEffect(gun, dmg);
 
     if (DS.enemy.hp <= 0) {
       _gunState.charged = false; _gunState.shotsLeft = 0;
@@ -1122,6 +1130,8 @@ function raidGunAction() {
 }
 
 function doFight(action) {
+  // 12.1: the Silent One only cries out if it was really hurt this turn.
+  if (DS.enemy && DS.enemy._nf) DS.enemy._hpBefore = DS.enemy.hp;
   if (!DS.inCombat) return;
   // Berserk Mode — no defending (only the keyboard shortcut checked it)
   if (action === 'defend' && DS.runModNoDefend) { say('Cannot defend in Berserk Mode.'); return; }
@@ -1440,6 +1450,7 @@ function doFight(action) {
     // Apply weak point multiplier and deal damage to enemy NOW
     playerDmg = Math.round(playerDmg * _wpMult * getWeaponDamageMult());
     playerDmg = fxPlayerDamage(playerDmg, false);
+    if (typeof mountainbreakerOnHit === 'function') playerDmg = mountainbreakerOnHit(e, playerDmg);
     e.hp = Math.max(0, e.hp - playerDmg);
     if (!DS.bestHit || playerDmg > DS.bestHit) DS.bestHit = playerDmg;
     updateEnemyBar();
@@ -1664,6 +1675,7 @@ function doFight(action) {
   if (playerDmg > 0 && e.hp > 0 && action !== 'attack') {
     playerDmg = Math.round(playerDmg * _wpMult);
     playerDmg = fxPlayerDamage(playerDmg, false);
+    if (typeof mountainbreakerOnHit === 'function') playerDmg = mountainbreakerOnHit(e, playerDmg);
     e.hp = Math.max(0, e.hp - playerDmg);
     // Track best hit
     if (!DS.bestHit || playerDmg > DS.bestHit) DS.bestHit = playerDmg;
@@ -1732,6 +1744,13 @@ function doFight(action) {
     if (_fxT.skip) { setCombatBtns(true); updateSkillButtons(); return; }
     var rawDmg = rnd(e.atk[0], e.atk[1]);
     rawDmg = Math.round(rawDmg * _fxT.mult);
+    // 12.1: the Counting Thing's count and the Bell Choir's bells.
+    if (e._nf && typeof listeningFoeBeforeAttack === 'function') {
+      var _lfr = listeningFoeBeforeAttack(e);
+      if (_lfr.flee) { listeningFoeFled(e); return; }
+      if (_lfr.skip) { say(listeningFoeAnnouncement(e, 0, 0)); setCombatBtns(true); updateSkillButtons(); return; }
+      rawDmg = Math.round(rawDmg * _lfr.mult);
+    }
     // Rage Tonic — double incoming damage, but player ATK is tripled (applied in attack)
     if (DS._rageTurns && DS._rageTurns > 0) rawDmg = Math.round(rawDmg * 2);
     // Corruption Flask — enemy takes corruption damage before attacking
@@ -1902,7 +1921,9 @@ function doFight(action) {
       addLog('Mana Shield absorbs ' + absorbed + '. You take ' + taken + ' damage.');
     } else {
       sfx('sfx-hurt');
-      if (blocked > 0) {
+      if (typeof listeningFoeHidesHit === 'function' && listeningFoeHidesHit(e)) {
+        // The Liar and the Silent One: the log is read aloud, so the real hit stays out of it.
+      } else if (blocked > 0) {
         addLog(e.name + t(' strikes for ') + rawDmg + t(' — you absorb ') + blocked + t('. You take ') + taken + t(' damage.'));
       } else {
         addLog(e.name + t(' attacks for ') + taken + t(' damage.'));
@@ -1958,7 +1979,9 @@ function doFight(action) {
       say('Ghost Shroud activated — you phased through the attack!');
     }
     checkInfernalHpDrain();
-    say(e.name + ' dealt ' + taken + ' damage. Your HP: ' + DS.hp + ' of ' + DS.maxHp + '.');
+    var _lfSay = (e._nf && typeof listeningFoeAnnouncement === 'function')
+      ? listeningFoeAnnouncement(e, taken, (e._hpBefore || 0) - e.hp) : null;
+    say(_lfSay || (e.name + ' dealt ' + taken + ' damage. Your HP: ' + DS.hp + ' of ' + DS.maxHp + '.'));
     if (DS.hp <= 0) { setTimeout(function() { handleDeath(); }, 600); }
     else if (_retaliated && e.hp <= 0) { setTimeout(function() { enemyDead(); }, 300); }
     else { setCombatBtns(true); updateSkillButtons(); }
@@ -1981,6 +2004,7 @@ function sanitizeGold() {
 }
 
 function enemyDead() {
+  try { if (typeof mountainbreakerOnKill === 'function') mountainbreakerOnKill(); } catch (eMb) {}
   if (DS._fx && DS._fx.bossMinion && DS.enemy && DS.enemy.isBoss) addLog('👹 With its master gone, the ' + DS._fx.bossMinion.name + ' fades into the dark.');
   // Necromancer — Death Follows: 15% a killed enemy fights for you in the next fight (never applied)
   if (DS.cls === 'Necromancer' && ACCESS.classTraits && DS.enemy && !DS.enemy.isBoss && Math.random() < 0.15) {

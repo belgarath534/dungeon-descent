@@ -174,7 +174,7 @@ function wbRender() {
   var fight = document.getElementById('wb-fight');
   if (left === 0) {
     fight.innerHTML = '<p style="color:#44cc88;font-family:\'Crimson Text\',serif;">It has fallen. Everyone who struck it collects ' + WB.gold +
-      ' gold and ' + WB.fragments + ' Soul Fragments. A new boss comes at midnight UTC.</p>';
+      ' gold and ' + WB.fragments + ' Soul Fragments. A new boss comes at ' + _localUtcHour(0) + ', your time.</p>';
   } else if (strikes > 0) {
     fight.innerHTML =
       '<p style="font-family:Cinzel,serif;font-size:0.7rem;color:var(--gold-dim);text-transform:uppercase;letter-spacing:0.2em;">Choose your champion</p>' +

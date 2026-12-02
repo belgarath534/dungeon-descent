@@ -268,6 +268,7 @@ var TRACK_FILES = {
   // The Time Eater's own fight music. It ships next to the game (not on the
   // audio bucket), so the web build loads it from its own audio/ folder.
   'time-eater':      (window.Capacitor ? _AUDIO_LOCAL : 'audio/') + 'music-time-eater.mp3',
+  'sanctum':         (window.Capacitor ? _AUDIO_LOCAL : 'audio/') + 'music-sanctum.mp3',
   'home':            _audioUrl('music-home.mp3'),       // upload music-home.mp3 to use
   'menu-birthday':   _audioUrl('music-birthday.mp3'),   // upload music-birthday.mp3 to use
   'credits':         _audioUrl('music-credits.mp3'),

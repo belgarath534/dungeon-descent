@@ -471,7 +471,7 @@ function guildRender() {
       ' strikes left today · ' + guildDaysLeft() + ' days until the next boss</div>' +
       '<div aria-hidden="true" style="font-family:\'Crimson Text\',serif;font-size:0.85rem;color:#44cc88;">Kill reward: ' + GUILDS.gold.toLocaleString() + ' gold + ' + GUILDS.fragments +
       ' Soul Fragments for every member who struck. Its HP grows with the guild.</div></div>';
-    if (left === 0) h += gP('It has fallen. Every member who struck it collects the reward. A new boss comes on Monday (UTC).', 'color:#44cc88;');
+    if (left === 0) h += gP('It has fallen. Every member who struck it collects the reward. A new boss comes ' + _localWeekStart() + ', your time.', 'color:#44cc88;');
     else if (strikes > 0) {
       h += '<p style="font-family:Cinzel,serif;font-size:0.7rem;color:var(--gold-dim);">CHOOSE YOUR CHAMPION</p>' +
         '<div id="guild-char-list" role="radiogroup" aria-label="Select a character" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>' +
