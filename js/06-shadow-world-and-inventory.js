@@ -961,6 +961,12 @@ function useItem(i) {
     useFirework(i);
     return;
   }
+  // 12.4.1 Impossible: no healing in a fight. Drink between fights (antidotes still work).
+  if (DS.diff === 'Impossible' && DS.inCombat && (item.type === 'elixir' || (item.type === 'potion' && (item.heal > 0 || item.healPct > 0)))) {
+    say('Impossible: no potions in a fight. Drink between fights.');
+    addLog('💀 Impossible: no potions in a fight.');
+    return;
+  }
   if (item.type === 'elixir') {
     var elixHeal = Math.round(DS.maxHp * item.healPct);
     if (DS.hp >= DS.maxHp) { say('Your health is already full. Save the elixir for when you need it.'); return; }

@@ -57,6 +57,13 @@ function openShop() {
     setTimeout(function() { enterRoom(); }, 600);
     return;
   }
+  // 12.4.1 Impossible: no merchant on the stairs of floors 4 to 6.
+  if (DS.diff === 'Impossible' && DS.floor >= 4 && DS.floor <= 6) {
+    say('Impossible: no merchant on floors 4 to 6. Continuing your descent.');
+    addLog('💀 Impossible: the stairs are empty.');
+    setTimeout(function() { enterRoom(); }, 600);
+    return;
+  }
   showDungeonTip('first-shop');
   // Use dungeon-specific shop stock
   var baseStock = DS.dungeon === 'The Ashbound Wastes' ? ASH_SHOP_STOCK
