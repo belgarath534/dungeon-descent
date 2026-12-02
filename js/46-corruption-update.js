@@ -420,7 +420,8 @@ function cuAttackElement(e) {
     // 12.4.1: no one-shots. One hit takes at most 35% of your max HP (it has
     // already been taken off, so the rest is given back).
     try {
-      var capHit = Math.max(1, Math.round((DS.maxHp || 100) * 0.35));
+      // 35% of your health a hit at most; 60% on Impossible (two hits can kill there).
+      var capHit = Math.max(1, Math.round((DS.maxHp || 100) * (DS.diff === 'Impossible' ? 0.60 : 0.35)));
       if (taken > capHit && typeof DS._cuHpTurn === 'number') {
         DS.hp = Math.max(0, Math.min(DS.maxHp, DS._cuHpTurn - capHit));
         taken = capHit;

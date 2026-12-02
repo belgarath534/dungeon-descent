@@ -178,7 +178,7 @@ function heroesBeforeHit(e, taken) {
 })();
 
 // ── Impossible mode ─────────────────────────────────────────────────────────
-// +80% enemy HP (attack +60% is in the enemy-damage multiplier in js/05),
+// +120% enemy HP (12.4.1; was +80%), and enemies hit 2.2 times as hard (js/05),
 // double gold and XP, no Seed of the Undying, elites twice as often (js/04),
 // potions heal half (js/05), one life (js/04).
 (function impossibleMode() {
@@ -188,9 +188,9 @@ function heroesBeforeHit(e, taken) {
       var r = origStart.apply(this, arguments);
       if (DS && DS.diff === 'Impossible' && DS.enemy && !DS.enemy._impScaled) {
         DS.enemy._impScaled = true;
-        DS.enemy.maxHp = Math.round((DS.enemy.maxHp || DS.enemy.hp) * 1.8);
-        DS.enemy.hp = Math.round(DS.enemy.hp * 1.8);
-        if (DS.enemy.phase1Hp) { DS.enemy.phase1Hp = Math.round(DS.enemy.phase1Hp * 1.8); DS.enemy.phase2Hp = Math.round(DS.enemy.phase2Hp * 1.8); }
+        DS.enemy.maxHp = Math.round((DS.enemy.maxHp || DS.enemy.hp) * 2.2);
+        DS.enemy.hp = Math.round(DS.enemy.hp * 2.2);
+        if (DS.enemy.phase1Hp) { DS.enemy.phase1Hp = Math.round(DS.enemy.phase1Hp * 2.2); DS.enemy.phase2Hp = Math.round(DS.enemy.phase2Hp * 2.2); }
         if (DS.enemy.isBoss) setTimeout(function(){ addLog('💀 Impossible — this boss has never lost.'); }, 1200);
         try { updateEnemyBar(); } catch (x) {}
       }

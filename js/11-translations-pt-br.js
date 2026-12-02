@@ -8174,7 +8174,7 @@ var T = {
   '💀 Impossible': '💀 Impossível',
   '❤️ One Life · No Revives': '❤️ Uma Vida · Sem Reviver',
   'Everything is stronger. Most players will not finish a single floor.': 'Tudo é mais forte. A maioria dos jogadores não vai terminar nem um andar.',
-  '+80% enemy HP · +60% enemy attack · Potions heal half · Double gold and XP': '+80% de HP dos inimigos · +60% de ataque dos inimigos · Poções curam metade · Ouro e XP em dobro',
+  '+120% enemy HP · enemies hit 2.2× as hard · Potions heal half · Double gold and XP': '+120% de HP dos inimigos · golpes 2,2× mais fortes · Poções curam metade · Ouro e XP em dobro',
   'Impossible. One life. Everything is stronger. Most players will not finish a single floor. Are you sure?': 'Impossível. Uma vida. Tudo é mais forte. A maioria dos jogadores não vai terminar nem um andar. Tem certeza?',
   '🌪️ A Gust': '🌪️ Uma Rajada',
   'The wind tears at you! Brace yourself, or let it carry you ahead?': 'O vento te puxa! Firme os pés ou deixe ele te levar adiante?',

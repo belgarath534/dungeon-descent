@@ -60,7 +60,7 @@ function bossPowerUp(b) {
     b.hp = Math.round(b.hp * f); b.maxHp = want;
     ['phase1Hp', 'phase2Hp', 'phase3Hp'].forEach(function(k) { if (typeof b[k] === 'number') b[k] = Math.round(b[k] * f); });
   }
-  var hit = Math.round((DS.maxHp || 100) * 0.07); // 12.4.1: 7% (was 10%), difficulty multiplies it again
+  var hit = Math.round((DS.maxHp || 100) * (DS.diff === 'Impossible' ? 0.10 : 0.07)); // 12.4.1: 7% (was 10%), 10% on Impossible; difficulty multiplies it again
   if (Array.isArray(b.atk) && hit > (b.atk[0] + b.atk[1]) / 2) b.atk = [Math.round(hit * 0.8), Math.round(hit * 1.4)];
   return b;
 }
