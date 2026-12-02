@@ -898,6 +898,8 @@ function startVRFight() {
     weapon: c.weapon,
     potions: 3,
     dealt: 0,
+    sunder: 0,
+    stunned: false,
     hasAttacked: false,
   };
   resetGunState();
@@ -951,6 +953,12 @@ function vrLog(text, color) {
 // that at level 50), harder in later phases, less through your defense (up
 // to 60% blocked), and 35% of it when you defend.
 function vrCounter(defending) {
+  if (VR.stunned) {
+    VR.stunned = false;
+    var skip = '🌑 The Void Reaper reels and cannot strike.';
+    vrLog(skip, '#c0a0ff');
+    return skip;
+  }
   var raw = rnd(18, 32) * (1 + 0.08 * Math.max(0, VR.level - 1));
   if (VR.phase === 2) raw *= 1.25;
   if (VR.phase === 3) raw *= 1.5;
@@ -1003,6 +1011,42 @@ function vrBlow(type, gun) {
   var crit = Math.random() < 0.10 + (VR.critBonus || 0) + (VR.weapon && VR.weapon.effect === 'keen' ? 0.05 : 0);
   var a = crit ? Math.round(base * 1.8) : base;
   return { dmg: a, crit: crit, text: crit ? 'CRITICAL HIT! ' + a.toLocaleString() + ' damage!' : '⚔ Attack — ' + a.toLocaleString() + ' damage!' };
+}
+
+// 12.4: your weapon's enchantments and damage type against the Reaper (the
+// same tables as js/46): weak to Holy (x1.75), drinks in Corruption (heals
+// by half the hit, off the shared HP). Returns the blow with dmg below zero
+// for a heal.
+function vrEnchanted(blow) {
+  if (typeof cuList !== 'function' || !VR.weapon || !(blow.dmg > 0)) return blow;
+  var ids = cuList(VR.weapon), has = function(id) { return ids.indexOf(id) !== -1; };
+  var type = 'physical';
+  ids.forEach(function(id) { var k = cuKind(id); if (k && k.type && type === 'physical') type = k.type; });
+  var extra = [], d = blow.dmg;
+  var st = getVRState(), low = st.currentHp > 0 && st.currentHp <= st.totalHp * 0.20;
+  if (has('executioner') && low) { d *= 2.5; extra.push('🪦 Executioner! The blow falls with the weight of a sentence.'); }
+  if (has('sundering')) { var sn = Math.min(5, VR.sunder || 0); if (sn > 0) d *= 1 + 0.06 * sn; VR.sunder = Math.min(5, sn + 1); }
+  if (has('staggering-blow') && Math.random() < 0.20) { d *= 1.25; VR.stunned = true; extra.push('💫 Staggering Blow! The Reaper reels and loses its next attack.'); }
+  if (has('stormcall') && Math.random() < 0.15) { d *= 1.5; extra.push('⚡ Stormcall: a bolt jumps from your weapon!'); }
+  if (has('twinstrike') && Math.random() < 0.15) { d *= 2; extra.push('⚔️ Twinstrike! You strike twice.'); }
+  if (has('rimebite') && Math.random() < 0.20) { VR.stunned = true; extra.push('❄️ Rimebite: the Reaper slows in the frost and skips its next turn.'); }
+  d = Math.round(d);
+  var aff = (typeof CU_BOSSES !== 'undefined' && CU_BOSSES['the void reaper']) || {};
+  var m = aff[type] === undefined ? 1 : aff[type];
+  try { cuLearn({ name: 'The Void Reaper' }, type, m); } catch (e) {}
+  var icon = (typeof CU_ICON !== 'undefined' && CU_ICON[type]) || '';
+  if (m < 0) {
+    var heal = Math.round(d * -m);
+    return { dmg: -heal, type: type, text: icon + ' The Void Reaper drinks in the ' + type + '. It heals ' + heal.toLocaleString() + ' HP.', extra: extra };
+  }
+  if (m !== 1) d = Math.max(1, Math.round(d * m));
+  if (has('bloodthirst') && VR.hp < VR.maxHp) {
+    var h = Math.max(1, Math.round(d * 0.12));
+    VR.hp = Math.min(VR.maxHp, VR.hp + h); extra.push('🩸 Bloodthirst: you heal ' + h + ' HP.');
+  }
+  var word = type === 'physical' ? '' : ' ' + type;
+  var text = blow.text.replace(/[\d,.]+ damage!$/, d.toLocaleString() + word + ' damage!');
+  return { dmg: d, crit: blow.crit, missed: blow.missed, type: type, text: (icon && type !== 'physical' ? icon + ' ' : '') + text, extra: extra };
 }
 
 // A strike on the shared HP, as a transaction worked out from the
@@ -1065,7 +1109,9 @@ function vrAttack(type, gun) {
   _vrCooldown = true;
   var username = chatGetUsername() || VR.charName || ('Player#' + Math.floor(Math.random()*9000+1000));
   var blow = vrBlow(type, gun);
-  vrLog(blow.text, blow.crit ? '#ffdd44' : '#a0e0ff');
+  if (type !== 'gun' && !blow.missed) blow = vrEnchanted(blow);
+  vrLog(blow.text, blow.crit ? '#ffdd44' : blow.dmg < 0 ? '#c0a0ff' : '#a0e0ff');
+  (blow.extra || []).forEach(function(t) { vrLog(t, '#c0a0ff'); });
 
   function after(extra) {
     _vrCooldown = false;
@@ -1074,13 +1120,13 @@ function vrAttack(type, gun) {
     say(blow.text + (extra ? ' ' + extra : '') + ' ' + line + ' Global HP: ' + getVRState().currentHp.toLocaleString() + '.');
     if (VR.hp <= 0) vrDeath();
   }
-  if (blow.missed || blow.dmg <= 0) { after(''); return; }
+  if (blow.missed || blow.dmg === 0) { after(''); return; }
 
   vrStrike(blow.dmg, username, function(result, posts) {
     if (result === 'failed') { _vrCooldown = false; say("Your strike didn't reach the Void. Check your connection and try again."); return; }
     if (result === 'gone') { _vrCooldown = false; say('The Void Reaper has already fallen.'); goTo('void-reaper'); renderVRScreen(); return; }
     VR.hasAttacked = true;
-    VR.dealt = (VR.dealt || 0) + blow.dmg;
+    VR.dealt = (VR.dealt || 0) + Math.max(0, blow.dmg);
     if (result === 'killed') { _vrCooldown = false; vrVictory(true); return; }
     var extra = '';
     if (posts.indexOf('phase2') >= 0) { vrLog('⚡ Phase 2 — The Void Hungers!', '#ff8844'); extra = 'Phase 2. The Void Hungers.'; }
