@@ -560,7 +560,7 @@ import { getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDoc
     renderGroupInfo();
     let first = true;
     S.roomUnsub = db.collection(room.path + '/messages').orderBy('ts', 'desc').limit(100).onSnapshot(s => {
-      const list = s.docs.map(d => { const x = d.data(); return { id: d.id, uid: x.uid, username: x.username, text: x.text, date: x.ts && x.ts.toDate(), replyTo: x.replyTo, reactions: x.reactions || {}, pinned: !!x.pinned }; }).reverse();
+      const list = s.docs.map(d => { const x = d.data(); return { id: d.id, uid: x.uid, username: x.username, text: x.text, date: x.ts && x.ts.toDate(), replyTo: x.replyTo, reactions: x.reactions || {}, pinned: !!x.pinned, voice: typeof x.voice === 'string' ? x.voice : null, voiceSecs: x.voiceSecs || 0 }; }).reverse();
       const fresh = list.filter(m => !S.messages.some(o => o.id === m.id));
       S.messages = list;
       if (S.room && S.room.kind !== 'channel') markRead(S.room);
@@ -635,6 +635,12 @@ import { getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDoc
                 el(mentionsMe(m) ? 'strong' : 'span', { text: m.text }),
                 document.createTextNode(' '), el('span', { class: 'when', text: ago(m.date) }));
       if (mentionsMe(m)) li.append(el('span', { class: 'sr-only', text: ' Mentions you.' }));
+      // DD Chat 1.1 voice messages: AAC inside the message, played here.
+      if (m.voice && /^[A-Za-z0-9+/=]+$/.test(m.voice)) {
+        const au = el('audio', { controls: '', preload: 'none', 'aria-label': 'Voice message from ' + m.username + ', ' + m.voiceSecs + ' seconds' });
+        au.src = 'data:audio/mp4;base64,' + m.voice;
+        li.append(el('div', {}), au);
+      }
       if (m.pinned) li.append(el('span', { class: 'muted', text: ' 📌 Pinned' }));
       if (Object.keys(m.reactions).length) li.append(el('div', { class: 'muted', text: 'Reactions: ' + reactionText(m.reactions) }));
       const acts = el('div', { class: 'row' });
