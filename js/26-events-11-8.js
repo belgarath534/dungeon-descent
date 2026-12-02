@@ -1,3 +1,7 @@
+// 12.4.1: shared times (kept in UTC) shown in the player's own time zone.
+// When the next UTC week starts (Monday, midnight UTC), as "Sunday 7:00 PM" where the player is.
+function _localWeekStart() { var d = new Date(); var add = (8 - d.getUTCDay()) % 7 || 7; d.setUTCDate(d.getUTCDate() + add); d.setUTCHours(0, 0, 0, 0); return d.toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }); }
+function _localUtcHour(h) { var d = new Date(); d.setUTCHours(h, 0, 0, 0); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
 // ═══════════════════════════════════════════════════════
 // EVENTS — v11.8
 // ═══════════════════════════════════════════════════════
@@ -267,7 +271,7 @@ var NEW_EVENT_CARDS = [
   { id:'eclipse', title:'🌘 The Eclipse', titleClass:'halloween',
     desc:'One evening a month, the sun goes dark over the dungeon for four hours — the same time for every player, so watch for it. Eclipse Wraiths and Corona Shades rise while the light is gone.',
     bonuses:'+50% XP. Double gold. Enemies 30% stronger. 2 Eclipse enemies.',
-    dates:'Active: one evening a month, 18:00 — 22:00 UTC' },
+    dates:'Active: one evening a month, ' + _localUtcHour(18) + ' to ' + _localUtcHour(22) + ', your time' },
   { id:'nightmarket', title:'🏮 Night Market', titleClass:'christmas',
     desc:'The first weekend of every month, the traders set up their lanterns. The Wandering Merchant shows up far more often, and everything in the shop is 25% off.',
     bonuses:'+10% XP. +10% gold. The merchant comes 4 times as often. 25% off in the shop.',

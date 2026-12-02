@@ -13,7 +13,8 @@ function weaponGrowthPercent(level) { return Math.round(Math.max(0, level - 10) 
 function weaponGrowEnemy(e) {
   var n = _weaponLevelsPast();
   if (!e || n <= 0 || e._weaponGrown) return e;
-  var hp = 1 + n * 0.04, atk = 1 + n * 0.03;
+  // 12.4.1: 1% harder a level, at most 40% (3% with no limit made defense useless).
+  var hp = 1 + n * 0.04, atk = 1 + Math.min(0.40, n * 0.01);
   e.maxHp = Math.round((e.maxHp || e.hp) * hp);
   e.hp = Math.round(e.hp * hp);
   ['phase1Hp', 'phase2Hp', 'phase3Hp'].forEach(function(k) { if (typeof e[k] === 'number') e[k] = Math.round(e[k] * hp); });
@@ -59,7 +60,7 @@ function bossPowerUp(b) {
     b.hp = Math.round(b.hp * f); b.maxHp = want;
     ['phase1Hp', 'phase2Hp', 'phase3Hp'].forEach(function(k) { if (typeof b[k] === 'number') b[k] = Math.round(b[k] * f); });
   }
-  var hit = Math.round((DS.maxHp || 100) * 0.10);
+  var hit = Math.round((DS.maxHp || 100) * 0.07); // 12.4.1: 7% (was 10%), difficulty multiplies it again
   if (Array.isArray(b.atk) && hit > (b.atk[0] + b.atk[1]) / 2) b.atk = [Math.round(hit * 0.8), Math.round(hit * 1.4)];
   return b;
 }

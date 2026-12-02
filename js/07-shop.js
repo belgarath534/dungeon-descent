@@ -1843,7 +1843,9 @@ function communityEnemyToFightData(ce) {
     communityId: ce._id,
     creator: ce.creator,
     music: ce.music || null,
-    desc: ce.desc
+    desc: ce.desc,
+    // 12.4.1: regeneration, one of three choices (0 none, 1 slow 2%, 2 fast 4%)
+    _regenPct: ([0, 0.02, 0.04])[ce.regen === 1 || ce.regen === 2 ? ce.regen : 0]
   };
 }
 

@@ -366,9 +366,17 @@ function cuAttackElement(e) {
   // The enemy's turn: burning and poison, reeling, madness, and Warding.
   var _et = fxEnemyTurn;
   window.fxEnemyTurn = fxEnemyTurn = function(e) {
+    DS._cuHpTurn = DS.hp; // for the one-hit cap in fxAfterTaken
     var r = _et.apply(this, arguments);
     try {
       if (r === 'dead' || !e) return r;
+      // 12.4.1: community enemies made to regenerate heal at the start of their turn.
+      if (e._regenPct > 0 && e.hp > 0 && e.hp < e.maxHp) {
+        var rg = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * e._regenPct)));
+        e.hp += rg;
+        addLog('🩸 ' + e.name + ' regenerates ' + rg + ' HP.');
+        try { updateEnemyBar(); } catch (er) {}
+      }
       var dot = e._cuDot;
       if (dot && dot.turns > 0 && e.hp > 0) {
         dot.turns--;
@@ -409,7 +417,17 @@ function cuAttackElement(e) {
   // After you are hit: Briarguard and Second Wind.
   var _at = fxAfterTaken;
   window.fxAfterTaken = fxAfterTaken = function(e, taken) {
-    var killed = _at.apply(this, arguments);
+    // 12.4.1: no one-shots. One hit takes at most 35% of your max HP (it has
+    // already been taken off, so the rest is given back).
+    try {
+      var capHit = Math.max(1, Math.round((DS.maxHp || 100) * 0.35));
+      if (taken > capHit && typeof DS._cuHpTurn === 'number') {
+        DS.hp = Math.max(0, Math.min(DS.maxHp, DS._cuHpTurn - capHit));
+        taken = capHit;
+        try { updatePlayerBar(); } catch (er) {}
+      }
+    } catch (err) {}
+    var killed = _at.apply(this, [e, taken]);
     try {
       if (!(taken > 0) || !DS.equippedArmor) return killed;
       if (cuHas('briarguard') && e && e.hp > 0) {
