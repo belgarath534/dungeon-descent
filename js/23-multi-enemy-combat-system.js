@@ -1094,7 +1094,7 @@ function getUpgradeCost(level) {
   if (DS && DS.prof === 'Blacksmith' && !DS._fromMenu) cost = Math.round(cost * 0.9);
   // Seasonal/birthday/event discount code
   try {
-    var discRaw = DDStore.getItem('dd_blacksmith_discount');
+    var discRaw = blacksmithDiscountRaw();
     if (discRaw) {
       var disc = JSON.parse(discRaw);
       if (typeof disc === 'number') {
@@ -1944,7 +1944,7 @@ function renderBlacksmithShop() {
   var totalDiscount = 0;
   var discountSource = '';
   try {
-    var discRaw = DDStore.getItem('dd_blacksmith_discount');
+    var discRaw = blacksmithDiscountRaw();
     if (discRaw) {
       var discData = JSON.parse(discRaw);
       if (typeof discData === 'number') {

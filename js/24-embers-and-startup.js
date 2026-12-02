@@ -216,6 +216,8 @@ DDStore.whenReady().then(function() {
     setTimeout(function(){ translateMenuText(); }, 3000);
   }
   checkSRPrompt();
+  // 12.4.2: 4 days of 50% off at the Blacksmith, to make up for weapons that lost levels.
+  try { grantSorryDiscount(); } catch(eSorry) {}
   // Run banner update after DOM is ready, with retry
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function() {

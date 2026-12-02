@@ -375,7 +375,7 @@ function getShopDiscount() {
   if (DS && DS.activeSpirit && DS.activeSpirit.isMarketSprite) disc += 0.20;
   // Blacksmith stored discount (from Time Eater reward, reward codes, etc.)
   try {
-    var bsRaw = DDStore ? DDStore.getItem('dd_blacksmith_discount') : null;
+    var bsRaw = DDStore ? blacksmithDiscountRaw() : null;
     if (bsRaw) {
       var bsData = JSON.parse(bsRaw);
       if (bsData && bsData.pct && (!bsData.expires || Date.now() < bsData.expires)) {
