@@ -39,10 +39,12 @@ function saveAFKData(o) { DDStore.setItem('dd_afk', JSON.stringify(o)); }
 function addDescentPoints(pts) {
   var s = getAFKSave();
   s.totalPoints = (s.totalPoints || 0) + pts;
-  s.bestFloor = Math.max(s.bestFloor || 0, AFK.floor);
+  // The Spire Beyond keeps its own record (12.4.1).
+  if (AFK.beyond) { DDStore.setItem('dd_spire_beyond', String(Math.max(afkBeyondBest(), AFK.floor))); }
+  else s.bestFloor = Math.max(s.bestFloor || 0, AFK.floor);
   saveAFKData(s);
   // Track for achievements
-  updateAchievementStat('afkBestFloor', AFK.floor);
+  if (!AFK.beyond) updateAchievementStat('afkBestFloor', AFK.floor);
   updateAchievementStat('afkTotalPoints', s.totalPoints);
   if (AFK.level >= 10 && AFK.floor >= 50) {
     updateAchievementStat('afkLevel10Floor50', 1);
@@ -52,6 +54,7 @@ function addDescentPoints(pts) {
 
 // ── SETUP SCREEN ──
 function initAFKSetup() {
+  setTimeout(function() { try { afkRenderBeyondButton(); } catch (e) {} }, 0);
   var s = getAFKSave();
   var pts = document.getElementById('afk-setup-points');
   if (pts) pts.textContent = (s.totalPoints || 0).toLocaleString();
@@ -100,7 +103,7 @@ function initAFKSetup() {
 }
 
 // ── START RUN ──
-function startAFKRun() {
+function startAFKRun(beyond) {
   var ch = CHARS[AFK.charIdx];
   if (!ch || !ch.name) { say('Select a character first.'); return; }
 
@@ -122,7 +125,9 @@ function startAFKRun() {
   var persistAtkBonus = (persistLvl - 1) * 1;
 
   AFK.running = true;
-  AFK.floor = 1;
+  // 12.4.1: the Spire Beyond starts past the summit.
+  AFK.beyond = beyond === true;
+  AFK.floor = AFK.beyond ? 1801 : 1;
   AFK.totalDmgDealt = 0;
   AFK.totalDmgTaken = 0;
   AFK.enemiesDefeated = 0;
@@ -256,29 +261,31 @@ function afkDoFight() {
   }
 
   // Pick enemy tier based on floor
-  var tier = AFK.floor <= 5 ? 't1' : AFK.floor <= 15 ? 't2' : AFK.floor <= 30 ? 't3' : 't4';
+  var d = afkDepth();
+  var tier = d <= 5 ? 't1' : d <= 15 ? 't2' : d <= 30 ? 't3' : 't4';
   var pool = (ENEMIES[tier] || ENEMIES['t2']).slice();
   if (!pool || pool.length === 0) pool = ENEMIES['t1'].slice();
   // Inject exclusive endless enemies at floor 20+ (30% chance at t3, 50% at t4)
-  if (AFK.floor >= 20 && AFK_EXCLUSIVE_ENEMIES[tier]) {
+  if (d >= 20 && AFK_EXCLUSIVE_ENEMIES[tier] && !AFK.beyond) {
     var excChance = tier === 't4' ? 0.50 : 0.30;
     if (Math.random() < excChance) {
       pool = AFK_EXCLUSIVE_ENEMIES[tier];
     }
   }
+  if (AFK.beyond) pool = afkBeyondFoes();
   var base = pool[Math.floor(Math.random() * pool.length)];
   // Void Titan scales with floor
   if (base.special === 'void-titan') {
-    base = { name:'The Void Titan', icon:'🌀', hp: 80 + AFK.floor * 2,
-      atk:[10 + Math.floor(AFK.floor * 0.3), 16 + Math.floor(AFK.floor * 0.4)],
+    base = { name:'The Void Titan', icon:'🌀', hp: 80 + d * 2,
+      atk:[10 + Math.floor(d * 0.3), 16 + Math.floor(d * 0.4)],
       special:'void-titan', desc:'Scales with your floor.' };
   }
 
   // Apply class passive — Assassin 20% one-shot
   if (AFK.classPassive === 'assassin' && Math.random() < 0.20) {
-    var pts = 5 + Math.floor(AFK.floor / 2);
+    var pts = 5 + Math.floor(d / 2);
     AFK.points += pts;
-    var xpGain = 20 + (AFK.floor * 3);
+    var xpGain = 20 + (d * 3);
     AFK.xp += xpGain;
     afkCheckLevelUp();
     AFK.floor++;
@@ -290,7 +297,7 @@ function afkDoFight() {
   }
 
   // Scale enemy with floor
-  var floorMult = 1 + (AFK.floor - 1) * 0.03; // reduced from 0.06 — was too punishing
+  var floorMult = (1 + (d - 1) * 0.03) * (AFK.beyond ? 1.5 : 1); // reduced from 0.06 — was too punishing; the Spire Beyond 1.5x
   var eHp  = Math.round(base.hp  * floorMult);
   var eAtk = [Math.round(base.atk[0] * floorMult), Math.round(base.atk[1] * floorMult)];
   var totalPlayerDmg = 0;
@@ -354,7 +361,7 @@ function afkDoFight() {
   AFK._endlessKnightRespawned = false;
   if (eHp <= 0) {
     // Enemy defeated
-    var pts = afkStancePoints(5 + Math.floor(AFK.floor / 2));
+    var pts = afkStancePoints(5 + Math.floor(d / 2));
     AFK.points += pts;
     AFK.enemiesDefeated++;
 
@@ -363,7 +370,7 @@ function afkDoFight() {
     afkPlusRuby(false);
 
     // XP gain — same rate as dungeons
-    var xpGain = 20 + (AFK.floor * 3);
+    var xpGain = 20 + (d * 3);
     if (AFK._xpBoostThisFight && AFK.xpBoostFights > 0) {
       xpGain = Math.round(xpGain * (AFK.xpBoostMult || 1.5));
       AFK.xpBoostFights--;
@@ -672,7 +679,8 @@ function updateAFKUI() {
     floorEl.textContent = AFK.floor;
     floorEl.setAttribute('aria-label', 'Floor ' + AFK.floor);
   }
-  if (AFK.running) _gameStatusNotify('Endless Descent', 'Floor ' + AFK.floor + ' — ' + AFK.points.toLocaleString() + ' points');
+  var _ml = document.getElementById('afk-mode-label'); if (_ml) _ml.textContent = AFK.beyond ? 'THE SPIRE BEYOND' : 'ENDLESS DESCENT';
+  if (AFK.running) _gameStatusNotify(AFK.beyond ? 'The Spire Beyond' : 'Endless Descent', 'Floor ' + AFK.floor + ' — ' + AFK.points.toLocaleString() + ' points');
   var hpPct = Math.max(0, Math.round((AFK.hp / AFK.maxHp) * 100));
   var hpBar = document.getElementById('afk-hp-bar');
   if (hpBar) {
@@ -732,12 +740,12 @@ var AFK_LOOT_ITEMS = [
 function afkRollLoot() {
   if (!AFK.running) return;
   // 15% base chance to find an item, +5% every 25 floors
-  var baseChance = 0.15 + (Math.floor(AFK.floor / 25) * 0.05);
+  var baseChance = 0.15 + (Math.floor(afkDepth() / 25) * 0.05);
   if (Math.random() > baseChance) return;
 
   // Filter by floor requirement and weighted by rarity
   var available = AFK_LOOT_ITEMS.filter(function(item) {
-    return AFK.floor >= item.floor;
+    return afkDepth() >= item.floor;
   });
   if (available.length === 0) return;
 
@@ -792,7 +800,7 @@ function isAFKChallengeCompleted() {
 }
 
 function afkCheckDailyChallenge() {
-  if (isAFKChallengeCompleted()) return;
+  if (isAFKChallengeCompleted() || AFK.beyond) return; // Endless's daily challenge, not the Beyond's
   var challenge = getTodayAFKChallenge();
   var met = false;
   if (challenge.type === 'floor'  && AFK.floor  >= challenge.target) met = true;
@@ -847,14 +855,15 @@ var AFK_BOSSES = [
 
 function afkDoBossFight() {
   // Pick boss based on depth
-  var bossIdx = Math.min(Math.floor(AFK.floor / 100), AFK_BOSSES.length - 1);
-  var boss = AFK_BOSSES[bossIdx];
+  var bd = afkDepth();
+  var bossIdx = Math.min(Math.floor(bd / 100), AFK_BOSSES.length - 1);
+  var boss = AFK.beyond ? afkBeyondBoss(bd) : AFK_BOSSES[bossIdx];
 
   // Boss scaling: balanced so floor 25 boss is beatable with base stats
-  var floorBonus = Math.floor(AFK.floor / 25) * 8; // +8 HP per 25 floors
+  var floorBonus = Math.floor(bd / 25) * 8; // +8 HP per 25 floors
   var bHp  = Math.round((80 + floorBonus) * boss.hpMult); // base 80 HP
   // Soft sqrt curve attack scaling
-  var bAtkBase = 12 + Math.floor(Math.sqrt(AFK.floor) * 1.8);
+  var bAtkBase = 12 + Math.floor(Math.sqrt(bd) * 1.8);
   var bAtk = [Math.round(bAtkBase * boss.atkMult * 0.85), Math.round(bAtkBase * boss.atkMult)];
 
   afkLog('⚡ BOSS FLOOR ' + AFK.floor + ' — ' + boss.icon + ' ' + boss.name, boss.color);
@@ -896,9 +905,9 @@ function afkDoBossFight() {
   var hp = AFK.hp;
 
   if (bHp <= 0) {
-    var bonusPts = afkStancePoints(boss.pts + Math.floor(AFK.floor / 5));
+    var bonusPts = afkStancePoints(boss.pts + Math.floor(bd / 5));
     AFK.points += bonusPts;
-    var xpGain = 150 + (AFK.floor * 5);
+    var xpGain = 150 + (bd * 5);
     AFK.xp += xpGain;
     afkCheckLevelUp();
     afkPlusRuby(true);

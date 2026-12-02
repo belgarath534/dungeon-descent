@@ -105,7 +105,7 @@ function afkPlusSkill(foeName, eMax) {
 
 // Rubies: 3% an enemy; every boss gives one, more the deeper it is.
 function afkPlusRuby(boss) {
-  var n = boss ? 1 + Math.floor(AFK.floor / 100) : (Math.random() < 0.03 ? 1 : 0);
+  var n = boss ? 1 + Math.floor(afkDepth() / 100) : (Math.random() < 0.03 ? 1 : 0);
   if (!n) return;
   AFK.rubiesFound = (AFK.rubiesFound || 0) + n;
   try { addRubies(n); } catch (e) {}
@@ -117,7 +117,7 @@ function afkPlusRuby(boss) {
 function afkPlusChest() {
   if (AFK.floor <= 1 || AFK.floor % 50 !== 0 || (AFK._chestFloor || 0) >= AFK.floor) return;
   AFK._chestFloor = AFK.floor;
-  var diamonds = 2 + Math.floor(AFK.floor / 50), rubies = 1 + Math.floor(AFK.floor / 100), pts = 100 + AFK.floor;
+  var dd = afkDepth(), diamonds = 2 + Math.floor(dd / 50), rubies = 1 + Math.floor(dd / 100), pts = 100 + dd;
   AFK.points += pts;
   AFK.rubiesFound = (AFK.rubiesFound || 0) + rubies;
   try { addDiamonds(diamonds); } catch (e) {}
@@ -147,4 +147,41 @@ function afkRenderStance() {
     }).join('') + '</div>' +
     '<div style="font-size:0.7rem;color:#8888aa;font-style:italic;margin-top:4px;" aria-hidden="true">' + afkStance().summary + '</div>' +
     (AFK.rubiesFound ? '<div style="font-family:Cinzel,serif;font-size:0.65rem;color:#ffaacc;margin-top:4px;">♦️ ' + AFK.rubiesFound + ' Rubies this run</div>' : '');
+}
+
+// ── The Spire Beyond (12.4.1): this engine, past floor 1800 ──
+// How deep the run is for difficulty and rewards: the floor in Endless; in
+// the Beyond, floors past the summit plus 40 (as hard as Endless floor 40,
+// then harder; its enemies hit and last 1.5 times as much).
+function afkDepth() { return AFK.beyond ? AFK.floor - 1800 + 40 : AFK.floor; }
+function afkBeyondBest() { return parseInt(DDStore.getItem('dd_spire_beyond') || '1800', 10) || 1800; }
+function afkBeyondFoes() {
+  var t = (typeof SPIRE_ENEMIES !== 'undefined') ? [].concat(SPIRE_ENEMIES.t4 || [], SPIRE_ENEMIES.t5 || []) : [];
+  if (!t.length) return (ENEMIES.t3 || ENEMIES.t2);
+  return t.map(function(e) { return { name: 'Beyond ' + e.name, icon: e.icon, hp: Math.round(e.hp / 3),
+    atk: [Math.max(1, Math.round(e.atk[0] / 3)), Math.max(1, Math.round(e.atk[1] / 3))] }; });
+}
+function afkBeyondBoss(depth) {
+  var list = (typeof SPIRE_BOSSES !== 'undefined' && SPIRE_BOSSES.length) ? SPIRE_BOSSES : AFK_BOSSES;
+  var b = list[Math.floor(depth / 25) % list.length];
+  return { name: 'Echo of ' + b.name.replace(/^The /, 'the '), icon: b.icon, hpMult: 2.5 + depth / 200, atkMult: 1.7 + depth / 400,
+           pts: 150, color: '#ffcc66', msg: 'Something from the Spire below followed you up.' };
+}
+// "Climb the Spire Beyond" on the Endless setup screen, once the Time Eater falls.
+function afkRenderBeyondButton() {
+  var begin = document.querySelector('#screen-afk-setup button[onclick="startAFKRun()"]');
+  if (!begin) return;
+  var btn = document.getElementById('afk-beyond-btn');
+  var open = typeof spireBeyondUnlocked === 'function' && spireBeyondUnlocked();
+  if (!open) { if (btn) btn.remove(); return; }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'afk-beyond-btn';
+    btn.className = 'menu-btn';
+    btn.style.cssText = 'width:100%;padding:14px;margin-bottom:8px;border-color:#ffcc66;color:#ffcc66;';
+    btn.onclick = function() { startAFKRun(true); };
+    begin.parentNode.insertBefore(btn, begin.nextSibling);
+  }
+  btn.textContent = '🗼 Climb the Spire Beyond (best: floor ' + afkBeyondBest() + ')';
+  btn.setAttribute('aria-label', 'Climb the Spire Beyond, an automatic climb past floor 1800. Your best is floor ' + afkBeyondBest() + '.');
 }

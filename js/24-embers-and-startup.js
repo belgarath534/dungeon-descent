@@ -422,6 +422,42 @@ function getSpireSave() {
 }
 function saveSpireData(o) { DDStore.setItem('dd_spire', JSON.stringify(o)); }
 
+// ── 12.4.1: Ascension, the Time Eater, Unbound, and the Spire Beyond (the
+// same rules and saved fields as the apps' Spire.swift) ──
+var SPIRE_UNBOUND = 'The Time Eater, Unbound';
+function spireAsc() { return getSpireSave().ascension || 0; }
+function spireAscMult() { return 1 + 0.25 * spireAsc(); }
+function spireGoldMult() { return 1 + 0.20 * spireAsc(); }
+function spireBeyondUnlocked() { var s = getSpireSave(); return !!s.beyondUnlocked || (s.bestFloor || 1) >= 1800; }
+function spireAscend() {
+  var s = getSpireSave();
+  if ((s.bestFloor || 1) < 1800) { say('Reach the top of the Spire first.'); return; }
+  var next = (s.ascension || 0) + 1;
+  s.beyondUnlocked = 1; s.ascension = next; s.bestFloor = 1; s.rewardedFloor = 0;
+  saveSpireData(s);
+  sfx('sfx-unlock');
+  say('Ascension ' + next + '. The Spire is ' + (25 * next) + ' percent stronger, its gold ' + (20 * next) + ' percent richer, and the Time Eater, Unbound waits at the top.');
+  goTo('spire');
+  try { initSpireSetup(); } catch (e) {}
+}
+// The Ascend and Spire Beyond buttons on the win screen.
+function spireRenderVictoryExtras() {
+  var scr = document.getElementById('screen-spire-victory');
+  if (!scr) return;
+  var box = document.getElementById('spire-victory-extras');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'spire-victory-extras';
+    box.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin:12px 0;';
+    var ret = scr.querySelector('button[onclick="goTo(\'menu\')"]');
+    if (ret && ret.parentNode) ret.parentNode.insertBefore(box, ret); else scr.appendChild(box);
+  }
+  var s = getSpireSave();
+  box.innerHTML = (s.timebreaker ? '<div style="font-family:Cinzel,serif;color:#ffcc66;text-align:center;">⌛ Timebreaker · Best Ascension ' + (s.bestAscension || 1) + '</div>' : '') +
+    '<button class="menu-btn primary" onclick="spireAscend()" aria-label="Ascend. Climb the Spire again from floor 1 at Ascension ' + ((s.ascension || 0) + 1) + '. Enemies 25 percent stronger each Ascension, gold 20 percent richer, and the Time Eater, Unbound at the top.">⭐ Ascend: climb again, 25% stronger</button>' +
+    '<button class="menu-btn" onclick="goTo(\'afk-setup\')" aria-label="The Spire Beyond. An automatic climb past floor 1800, on the Endless Descent screen.">🗼 The Spire Beyond</button>';
+}
+
 function getSpireBestFloor() {
   return getSpireSave().bestFloor || 1;
 }
@@ -605,7 +641,7 @@ function spireRestFloor() {
   SPIRE.potions = Math.min(SPIRE.potions + 1, 10);
 
   // Small gold reward
-  var goldBonus = 20 + SPIRE.floor;
+  var goldBonus = Math.round((20 + SPIRE.floor) * spireGoldMult());
   SPIRE.gold += goldBonus;
   addGlobalGold(goldBonus);
 
@@ -659,7 +695,24 @@ function spireSpawnEnemy() {
   var boss = spireGetBoss();
   // Logarithmic scaling — steep early, levels off at high floors
   // Floor 100: ~2x | Floor 500: ~3.5x | Floor 1000: ~4.8x | Floor 1800: ~6x
-  var floorMult = 1 + Math.log(1 + (SPIRE.floor - 1) * 0.05);
+  var floorMult = (1 + Math.log(1 + (SPIRE.floor - 1) * 0.05)) * spireAscMult();
+
+  // 12.4.1: at the top of an Ascension, the Time Eater's revenge.
+  if (SPIRE.floor === 1800 && spireAsc() > 0) {
+    var uHp = Math.round(3000 * floorMult * (1.5 + 0.5 * spireAsc()));
+    SPIRE._currentEnemy = { name: SPIRE_UNBOUND, icon: '⌛', isBoss: true, hp: uHp, maxHp: uHp,
+                            atk: [Math.round(55 * floorMult), Math.round(78 * floorMult)] };
+    SPIRE._bossTurns = 0;
+    playTrack('time-eater');
+    spireLog('⚡ THE SUMMIT — ⌛ ' + SPIRE_UNBOUND, '#ffaa44');
+    spireLog('It remembers you. It has been rewinding this moment since you left.', '#888');
+    say('The summit. ' + SPIRE_UNBOUND + '. It remembers you. Boss HP: ' + uHp + '. Your HP: ' + SPIRE.hp + '.');
+    SPIRE._enemyActive = true;
+    document.getElementById('spire-next-wrap').style.display = 'none';
+    document.getElementById('spire-action-btns').style.display = 'grid';
+    spireRenderUI();
+    return;
+  }
 
   if (boss) {
     SPIRE._currentEnemy = {
@@ -769,12 +822,27 @@ function spireDoPlayerTurn(type) {
 
   if (e.hp <= 0) { spireEnemyDefeated(); return; }
 
-  // Enemy hits back
-  var eDmg = Math.max(1, rnd(e.atk[0], e.atk[1]) - SPIRE.def);
-  if (type === 'defend') eDmg = Math.max(1, Math.round(eDmg * 0.4));
-  SPIRE.hp = Math.max(0, SPIRE.hp - eDmg);
-  spireLog(e.name + ' strikes for ' + eDmg + '. HP: ' + SPIRE.hp + '/' + SPIRE.maxHp + '.', '#ff8888');
-  say(e.name + ' attacks for ' + eDmg + '. Your HP: ' + SPIRE.hp + '.');
+  // 12.4.1 The Time Eater, Unbound: every fourth turn it rewinds 10% of its
+  // health; under half, it strikes twice.
+  var unbound = e.name === SPIRE_UNBOUND;
+  if (unbound) {
+    SPIRE._bossTurns = (SPIRE._bossTurns || 0) + 1;
+    if (SPIRE._bossTurns % 4 === 0) {
+      var back = Math.round(e.maxHp * 0.10);
+      e.hp = Math.min(e.maxHp, e.hp + back);
+      spireLog('⏪ The Time Eater rewinds. It takes back ' + back + ' HP. (' + e.hp + '/' + e.maxHp + ')', '#ffcc66');
+      say('The Time Eater rewinds and takes back ' + back + ' HP.');
+    }
+  }
+  var strikes = unbound && e.hp * 2 < e.maxHp ? 2 : 1;
+  for (var si = 0; si < strikes && SPIRE.hp > 0; si++) {
+    // Enemy hits back
+    var eDmg = Math.max(1, rnd(e.atk[0], e.atk[1]) - SPIRE.def);
+    if (type === 'defend') eDmg = Math.max(1, Math.round(eDmg * 0.4));
+    SPIRE.hp = Math.max(0, SPIRE.hp - eDmg);
+    spireLog((si ? '⏳ Time folds — it strikes again for ' : e.name + ' strikes for ') + eDmg + '. HP: ' + SPIRE.hp + '/' + SPIRE.maxHp + '.', '#ff8888');
+    say((si ? 'Time folds. It strikes again for ' : e.name + ' attacks for ') + eDmg + '. Your HP: ' + SPIRE.hp + '.');
+  }
   spireRenderUI();
 
   // Auto potion at 40% HP — triggered earlier so you do not die instantly
@@ -956,7 +1024,7 @@ function spireGainXp(amount) {
 function spireEnemyDefeated() {
   SPIRE._enemyActive = false;
   var e = SPIRE._currentEnemy;
-  var goldDrop = Math.round(3 + SPIRE.floor * 0.5);
+  var goldDrop = Math.round((3 + SPIRE.floor * 0.5) * spireGoldMult());
   SPIRE.gold += goldDrop;
   addGlobalGold(goldDrop); // (it was added twice)
   spireLog(e.icon + ' ' + e.name + ' defeated! +' + goldDrop + 'g. Your HP: ' + SPIRE.hp + '/' + SPIRE.maxHp + '.', '#44ff88');
@@ -1083,6 +1151,12 @@ function spireVictory() {
     saveChars(); // saveGame() doesn't exist — same class of bug as the Void Reaper fix earlier
     awardAchievement('ach-time-eater');
   }
+  // 12.4.1: the summit opens the Spire Beyond; the Unbound's fall names you Timebreaker.
+  var sd = getSpireSave();
+  sd.beyondUnlocked = 1;
+  if (spireAsc() > 0) { sd.bestAscension = Math.max(sd.bestAscension || 0, spireAsc()); sd.timebreaker = 1; }
+  saveSpireData(sd);
+  spireRenderVictoryExtras();
 
   goTo('spire-victory');
   playTrack(getMenuTrack());
