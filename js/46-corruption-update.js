@@ -542,9 +542,10 @@ function cuAttackElement(e) {
         var rubies = 0;
         if (e.isBoss) rubies = cuBossRubies(DS.diff);
         else if (e.isElite) rubies = Math.random() < 0.15 ? 1 : 0;
-        else rubies = Math.random() < 0.03 ? 1 : 0;
+        else rubies = Math.random() < (hasUpgrade('cu-ruby-hunter') ? 0.05 : 0.03) ? 1 : 0;
         if (rubies > 0) { addRubies(rubies); addLog('♦️ ' + (rubies === 1 ? 'A Ruby glints' : rubies + ' Rubies glint') + ' where ' + e.name + ' fell.'); }
-        if ((e.isBoss && Math.random() < 0.20) || (e.isElite && Math.random() < 0.05)) {
+        var _tf = hasUpgrade('cu-tome-finder') ? 2 : 1;
+        if ((e.isBoss && Math.random() < 0.20 * _tf) || (e.isElite && Math.random() < 0.05 * _tf)) {
           var tome = { name:'Enchanted Tome', icon:'📕', type:'enchanted-tome', desc:'A free enchantment of a random kind. Take it to the Enchanter\'s Sanctum.' };
           DS.inventory.push(tome); try { addToGlobalInventory(tome); } catch (er) {}
           addLog('📕 An Enchanted Tome! Take it to the Enchanter\'s Sanctum for a free enchantment.');
