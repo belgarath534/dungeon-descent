@@ -164,7 +164,7 @@ function heroesBeforeHit(e, taken) {
     addLog('🪶 You flap out of the way — dodged!'); say('Dodged!');
     return 0;
   }
-  if (DS.cls === 'PlagueDoctor' && ACCESS && ACCESS.classTraits && (e.dotTurns > 0 || e.poisonTurns > 0 || e._skyPoison)) {
+  if (mcTraitOn('PlagueDoctor') && (e.dotTurns > 0 || e.poisonTurns > 0 || e._skyPoison)) {
     taken = Math.round(taken * 0.85);
   }
   return taken;

@@ -461,7 +461,7 @@ function applyClassTraits(ch) {
 
 function applyTraitPerFloor() {
   if (!ACCESS.classTraits) return;
-  if (DS.cls === 'Warrior' && DS.floor % 3 === 0) {
+  if (mcTraitOn('Warrior') && DS.floor % 3 === 0) {
     DS.atkBonus += 1;
     addRunLog('Battle Hardened — +1 attack. Total: ' + DS.atkBonus, 'good');
   }
@@ -471,7 +471,7 @@ function applyTraitPerFloor() {
     addLog('Blood Harvest — -2 HP this floor.');
   }
   // (Nature's Bond says "+3 HP per room"; it healed once a floor — now in enterRoom)
-  if (DS.cls === 'Dragonborn' && ACCESS.classTraits) {
+  if (mcTraitOn('Dragonborn')) {
     DS.dragonbornBonus = 1 + (DS.floor * 0.05);
   }
 }

@@ -1348,7 +1348,7 @@ function doFight(action) {
   if (DS.sacredBlade && DS.sacredBlade > 0) { baseAtk = Math.round(baseAtk * 2); DS.sacredBlade--; }
   // Battlecry active
   if (DS.battlecryActive && DS.battlecryActive > 0) { baseAtk = Math.round(baseAtk * 2); DS.battlecryActive--; }
-  var monkBonus = (DS.cls==='Monk' && ACCESS.classTraits && DS.hp < DS.maxHp*0.30) ? DS.defBonus : 0;
+  var monkBonus = (mcTraitOn('Monk') && DS.hp < DS.maxHp*0.30) ? DS.defBonus : 0;
   var baseDef = DS.def + DS.defBonus + monkBonus + (DS.defending ? 4 : 0);
   DS.defending = false;
   var playerDmg = 0;
@@ -1357,7 +1357,7 @@ function doFight(action) {
 
   if (action === 'attack') {
     // First Blood — "every combat" (it was used up after the first fight of the run)
-    if (DS.cls === 'Assassin' && ACCESS.classTraits && !fxGet().firstBloodDone) { fxGet().firstBloodDone = true; DS.markedKill = true; }
+    if (mcTraitOn('Assassin') && !fxGet().firstBloodDone) { fxGet().firstBloodDone = true; DS.markedKill = true; }
     // Weapon rarity effect — resolved once per attack, checked by id below
     var _wre = DS.equippedWeapon && DS.equippedWeapon.rarityEffect;
     // Keen — +5% critical hit chance
@@ -1416,13 +1416,13 @@ function doFight(action) {
     // Aegis armor — -20% damage dealt (paid for with -40% damage taken, see enemy-attack block)
     if (DS.equippedArmor && DS.equippedArmor.rarityEffect === 'aegis') playerDmg = Math.round(playerDmg * 0.80);
     // Ranger — bonus damage on first hit of combat
-    if (DS.cls === 'Ranger' && ACCESS.classTraits && DS.rangerFirstHit) {
+    if (mcTraitOn('Ranger') && DS.rangerFirstHit) {
       playerDmg = Math.round(playerDmg * 1.75);
       DS.rangerFirstHit = false;
       addLog('🏹 Ranger\'s Opening Shot — +75% first hit damage!');
     }
     // Sentinel — deals 20% less damage
-    if (DS.cls === 'Sentinel' && ACCESS.classTraits) playerDmg = Math.round(playerDmg * 0.80);
+    if (mcTraitOn('Sentinel')) playerDmg = Math.round(playerDmg * 0.80);
     // Dragonborn RACE — 10% burn chance on attack
     if (DS.race === 'Dragonborn' && ACCESS.classTraits && Math.random() < 0.10) {
       var burnDmg = Math.round(playerDmg * 0.30);
@@ -1432,17 +1432,17 @@ function doFight(action) {
     // Demon race — +15% damage
     if (DS.demonRace && ACCESS.classTraits) playerDmg = Math.round(playerDmg * 1.15);
     // Assassin — 15% chance to one-shot non-boss enemies
-    if (DS.cls === 'Assassin' && ACCESS.classTraits && !e.isBoss && Math.random() < 0.15) {
+    if (mcTraitOn('Assassin') && !e.isBoss && Math.random() < 0.15) {
       playerDmg = e.hp; addLog('💀 Assassin\'s Mark — instant kill!'); say('Instant kill!');
     }
     // Warlock — 25% chance to deal double damage
-    if (DS.cls === 'Warlock' && ACCESS.classTraits && Math.random() < 0.25) {
+    if (mcTraitOn('Warlock') && Math.random() < 0.25) {
       playerDmg = Math.round(playerDmg * 2); addLog('🔥 Dark Pact — double damage!');
     }
     // Sorcerer — +20% damage always
-    if (DS.cls === 'Sorcerer' && ACCESS.classTraits) playerDmg = Math.round(playerDmg * 1.20);
+    if (mcTraitOn('Sorcerer')) playerDmg = Math.round(playerDmg * 1.20);
     // Wizard — 20% chance to deal triple damage (spell surge)
-    if (DS.cls === 'Wizard' && ACCESS.classTraits && Math.random() < 0.20) {
+    if (mcTraitOn('Wizard') && Math.random() < 0.20) {
       playerDmg = Math.round(playerDmg * 3); addLog('⚡ Arcane Surge — triple damage!');
     }
     // Apply enemy mechanic flags — immune first hit, dodge, etc
@@ -1870,11 +1870,11 @@ function doFight(action) {
     // Legend of Echoes victory — 30% less damage taken rest of run
     if (DS._legendEchoShield) taken = Math.max(1, Math.round(taken * 0.70));
     // Paladin — take 15% less damage always
-    if (DS.cls === 'Paladin' && ACCESS.classTraits) taken = Math.max(1, Math.round(taken * 0.85));
+    if (mcTraitOn('Paladin')) taken = Math.max(1, Math.round(taken * 0.85));
     // DeathKnight — take 20% less damage
-    if (DS.cls === 'DeathKnight' && ACCESS.classTraits) taken = Math.max(1, Math.round(taken * 0.80));
+    if (mcTraitOn('DeathKnight')) taken = Math.max(1, Math.round(taken * 0.80));
     // Sentinel — take 25% less damage
-    if (DS.cls === 'Sentinel' && ACCESS.classTraits) taken = Math.max(1, Math.round(taken * 0.75));
+    if (mcTraitOn('Sentinel')) taken = Math.max(1, Math.round(taken * 0.75));
     // Fortified armor — 15% less damage taken
     if (DS.equippedArmor && DS.equippedArmor.rarityEffect === 'fortified') taken = Math.max(1, Math.round(taken * 0.85));
     // Aegis armor — 40% less damage taken (paid for with -20% damage dealt, applied in attack)
@@ -1884,13 +1884,13 @@ function doFight(action) {
     // Demon race — take 15% MORE damage (high risk high reward)
     if (DS.demonRace && ACCESS.classTraits) taken = Math.round(taken * 1.15);
     // Bard — 15% chance to charm enemy into skipping attack
-    if (DS.cls === 'Bard' && ACCESS.classTraits && Math.random() < 0.15) {
+    if (mcTraitOn('Bard') && Math.random() < 0.15) {
       addLog('🎵 Bard\'s Charm — ' + e.name + ' is enchanted and skips their attack!');
       say(e.name + ' charmed! Attack skipped.');
       setCombatBtns(true); updateSkillButtons(); return;
     }
     // Monk — 10% dodge chance
-    if (DS.cls === 'Monk' && ACCESS.classTraits && Math.random() < 0.10) {
+    if (mcTraitOn('Monk') && Math.random() < 0.10) {
       addLog('🥷 Monk dodges the attack completely!');
       say('Dodged!');
       setCombatBtns(true); updateSkillButtons(); return;
@@ -2007,7 +2007,7 @@ function enemyDead() {
   try { if (typeof mountainbreakerOnKill === 'function') mountainbreakerOnKill(); } catch (eMb) {}
   if (DS._fx && DS._fx.bossMinion && DS.enemy && DS.enemy.isBoss) addLog('👹 With its master gone, the ' + DS._fx.bossMinion.name + ' fades into the dark.');
   // Necromancer — Death Follows: 15% a killed enemy fights for you in the next fight (never applied)
-  if (DS.cls === 'Necromancer' && ACCESS.classTraits && DS.enemy && !DS.enemy.isBoss && Math.random() < 0.15) {
+  if (mcTraitOn('Necromancer') && DS.enemy && !DS.enemy.isBoss && Math.random() < 0.15) {
     DS._necroRisen = { name: DS.enemy.name, atk: [Math.max(1, Math.round(DS.enemy.atk[0] * 0.5)), Math.max(1, Math.round(DS.enemy.atk[1] * 0.5))] };
     addLog('💀 Death Follows — ' + DS.enemy.name + ' rises to serve you in your next fight.');
   }
@@ -2190,7 +2190,7 @@ function enemyDead() {
     } catch(e2) {}
     // Warlord kill streak
     // (the streak was added to attack for the whole run; it now resets each floor)
-    if (DS._subclassPassive === 'warlord' || DS._subclass === 'warlord') { DS._warlordAtk = (DS._warlordAtk||0) + 2; addLog('👑 Warlord: +2 ATK from kill streak!'); }
+    if (DS._subclassPassive === 'warlord' || DS._subclass === 'warlord' || DS._subclass2 === 'warlord') { DS._warlordAtk = (DS._warlordAtk||0) + 2; addLog('👑 Warlord: +2 ATK from kill streak!'); }
     // Death Knight — death feeds you
     if (DS._deathKnightSub) { DS.hp = Math.min(DS.maxHp, DS.hp + 10); addLog('💀 Death feeds you — +10 HP.'); updatePlayerBar(); }
     // Soul Reaper — steal skill from elite/boss
@@ -2206,12 +2206,12 @@ function enemyDead() {
       addLog('🩸 Soul Drinker feeds — you heal 5 HP!');
     }
     // Necromancer — heal 5 HP per kill
-    if (DS.cls === 'Necromancer' && ACCESS.classTraits) {
+    if (mcTraitOn('Necromancer')) {
       DS.hp = Math.min(DS.maxHp, DS.hp + 5); updatePlayerBar();
       addLog('💀 Necromancer feeds — +5 HP.');
     }
     // BloodKnight — heal 8% max HP on boss kill
-    if (DS.cls === 'BloodKnight' && ACCESS.classTraits && DS.enemy && DS.enemy.isBoss) {
+    if (mcTraitOn('BloodKnight') && DS.enemy && DS.enemy.isBoss) {
       var bkHeal = Math.round(DS.maxHp * 0.08);
       DS.hp = Math.min(DS.maxHp, DS.hp + bkHeal); updatePlayerBar();
       addLog('🩸 BloodKnight absorbs the boss power — +' + bkHeal + ' HP!');

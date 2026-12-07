@@ -2772,18 +2772,18 @@ function enterRoom() {
   // Class passive floor heals
   if (ACCESS.classTraits) {
     // Druid — heal 3% max HP every floor
-    if (DS.cls === 'Druid') {
+    if (mcTraitOn('Druid')) {
       var druidHeal = Math.round(DS.maxHp * 0.03);
       DS.hp = Math.min(DS.maxHp, DS.hp + druidHeal);
     }
     // Cleric — heal 5% max HP every 5 floors
-    if (DS.cls === 'Cleric' && DS.floor > 1 && DS.floor % 5 === 0) {
+    if (mcTraitOn('Cleric') && DS.floor > 1 && DS.floor % 5 === 0) {
       var clericHeal = Math.round(DS.maxHp * 0.05);
       DS.hp = Math.min(DS.maxHp, DS.hp + clericHeal);
       addLog('🙏 Cleric\'s Prayer — +'+ clericHeal +' HP restored.');
     }
     // Naturalist — +3 def passive (applied each floor to keep it consistent)
-    if (DS.cls === 'Naturalist') DS.defBonus = Math.max(DS.defBonus || 0, 3);
+    if (mcTraitOn('Naturalist')) DS.defBonus = Math.max(DS.defBonus || 0, 3);
   }
   updatePlayerBar();
   updateTopBar();
@@ -2938,7 +2938,7 @@ function enterRoom() {
         // Weeping Child — floors 3+, 10% chance
         var wcChance = (_hollowWeather && _hollowWeather.silentNight) ? 0.20 : 0.10;
         if (DS.floor >= 3 && Math.random() < wcChance) {
-          if (DS.cls === 'Paladin' && ACCESS.classTraits && !DS.wepingChildSoothedThisRun) {
+          if (mcTraitOn('Paladin') && !DS.wepingChildSoothedThisRun) {
             DS.wepingChildSoothedThisRun = true;
             setEvent('good', '🛡 Divine Presence — Weeping Child soothed automatically.');
             say('Divine Presence. The Weeping Child is soothed by your holy aura.');
