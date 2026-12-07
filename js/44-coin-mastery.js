@@ -2,8 +2,8 @@
 // MYSTERY COIN SHOP ADDITIONS AND MASTERY (12.2, the same as the apps)
 //═════════════════
 // A player bought out the Coin Shop in a day. Eight more upgrades, and
-// Mastery: ranks that never run out, each costing half again as much as
-// the last (50, 75, 113, 169 …). Saved in "dd_coin_mastery" as {id: rank}.
+// Mastery: ranks that never run out, each costing a little more than the
+// last (12.5: 50, 83, 122, 167 …; it was half again each rank). Saved in "dd_coin_mastery" as {id: rank}.
 
 COIN_UPGRADES.push(
   { id:'cu-whetstone',      name:'Whetstone',        icon:'🪨', desc:'+1 attack on every run.',                    cost:15 },
@@ -24,7 +24,9 @@ var COIN_MASTERIES = [
 ];
 function getMasteryRanks() { return _jsonParseSafe(DDStore.getItem('dd_coin_mastery'), '{}'); }
 function masteryRank(id) { return getMasteryRanks()[id] || 0; }
-function masteryCost(rank) { return Math.round(50 * Math.pow(1.5, rank)); }
+// 12.5: a gentler climb (half again each rank put rank 30 near ten million):
+// 50, 83, 122, 167 … 650 at rank 10, 3,650 at rank 30. The apps use the same.
+function masteryCost(rank) { var n = Math.max(0, rank || 0); return 50 + 30 * n + 3 * n * n; }
 
 function buyMasteryRank(id) {
   var m = COIN_MASTERIES.filter(function(x) { return x.id === id; })[0]; if (!m) return;
@@ -49,7 +51,7 @@ function buyMasteryRank(id) {
     var coins = parseInt(DDStore.getItem('dd_mystery_coins') || '0');
     var box = document.createElement('div');
     box.innerHTML = '<h3 style="font-family:Cinzel,serif;font-size:0.65rem;letter-spacing:0.2em;color:var(--gold-dim);margin:4px 0 2px;">MASTERY — RANKS THAT NEVER RUN OUT</h3>' +
-      '<p style="font-family:\'Crimson Text\',serif;font-style:italic;color:#aaa;margin:0 0 8px;">Each rank costs half again as much as the last.</p>';
+      '<p style="font-family:\'Crimson Text\',serif;font-style:italic;color:#aaa;margin:0 0 8px;">Each rank costs a little more than the last.</p>';
     COIN_MASTERIES.forEach(function(m) {
       var r = masteryRank(m.id), cost = masteryCost(r), can = coins >= cost;
       var div = document.createElement('div');

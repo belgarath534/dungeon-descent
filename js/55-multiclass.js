@@ -112,8 +112,17 @@ function mcTake(cls) {
 // May this skill be offered now? (Single-class heroes: always.)
 function mcOfferable(effect) {
   if (!mcIsMulti()) return true;
-  var cls = DS._levelClass || DS.cls;
   var base = typeof CU_SKILLS_BASE !== 'undefined' ? CU_SKILLS_BASE : CLASS_SKILLS;
+  // Choosing forgotten skills again (js/57): either class's, at its own level.
+  if ((DS._skillRepicks || 0) > 0) {
+    return mcClasses().some(function(c) {
+      var k = (base[c] || []).find(function(x) { return x.effect === effect; });
+      if (!k) return false;
+      var l = mcLevel(c);
+      return k.tier === 'rare' ? l >= MC_RARE_AT : k.tier === 'legendary' ? l >= MC_LEGENDARY_AT : true;
+    });
+  }
+  var cls = DS._levelClass || DS.cls;
   var sk = (base[cls] || []).find(function(x) { return x.effect === effect; });
   if (!sk) return false;
   var lv = mcLevel(cls);
@@ -376,7 +385,7 @@ function mcContinue(done) {
       delete ch.classLevels;
       if (cls) {
         var main = mcName(ch.cls), other = mcName(cls);
-        out.msg = ch.name + ' is now a ' + main + ' and ' + other + '. From the next run, each level-up after level ' + MC_MAIN_ONLY +
+        out.msg = ch.name + ' is now a ' + main + ' and ' + other + '. From the next run, each level-up after level ' + mcMainOnly(ch.runMode === 'legacy' ? 50 : 10) +
           ' asks which class takes it. ' + other + ' rare skills come at ' + other + ' level ' + MC_RARE_AT + ', legendary at ' + MC_LEGENDARY_AT +
           ', its trait at level ' + MC_TRAIT_AT + ' and its path at level ' + MC_PATH_AT + '.';
       }

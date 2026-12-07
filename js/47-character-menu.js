@@ -138,7 +138,7 @@ function cuRenderCharMenu() {
   var ov = cuEnsureCharMenu();
   var h = '<div style="width:100%;max-width:520px;"><button onclick="closeCharacterMenu()" aria-label="Close the Character menu and return to the main menu" style="font-family:Cinzel,serif;font-size:0.65rem;color:#888;background:none;border:none;cursor:pointer;margin-bottom:12px;">← Back to Menu</button>' +
     '<h2 id="cu-char-title" tabindex="-1" style="font-family:Cinzel,serif;color:var(--gold);font-size:1rem;margin:0 0 4px;text-align:center;">🧙 Character</h2>' +
-    '<p style="font-style:italic;color:#aaa;text-align:center;margin:0 0 12px;font-size:0.8rem;">Not happy with how a character turned out? Put its level points back, change its difficulty, or give it a second class.</p>';
+    '<p style="font-style:italic;color:#aaa;text-align:center;margin:0 0 12px;font-size:0.8rem;">Not happy with how a character turned out? Put its level points back, change its difficulty, give it a second class, or start its level or skills over.</p>';
   var ch = CU_CHAR.pick !== null ? CHARS[CU_CHAR.pick] : null;
   if (!ch) {
     if (!CHARS.length) h += '<p style="color:#888;text-align:center;">You have no characters yet. Make one from Play, then come back.</p>';
@@ -163,11 +163,11 @@ function cuRenderCharMenu() {
         d + ', ' + l + (l === 1 ? ' life.' : ' lives.') + (here ? ' Current difficulty.' : ' Press to switch to it.'), "cuCharDifficulty('" + d + "')", !busy && !here && ch.difficulty !== 'Endless', here);
     });
     h += '<h4 style="font-family:Cinzel,serif;color:#ccc;font-size:0.72rem;margin:12px 0 4px;">Second class</h4><p style="color:#bbb;font-size:0.8rem;margin:0 0 4px;">' +
-      (second ? "Mixing in the " + cuEsc2(second) + "'s skills. Level-ups offer skills from both classes." : "Pick another class and its skills are offered alongside " + cuEsc2(ch.cls) + "'s at every level-up.") + '</p>';
+      (second ? cuEsc2(ch.cls) + ' and ' + cuEsc2(second) + '. Each class has its own level: after level ' + ((ch.runMode === 'legacy') ? 10 : 3) + ', every level-up asks which class grows.' : 'Add another class, the D&D way: it gets its own level, its skills, its trait at its level 3 and its own path at level 5.') + '</p>';
     if (second) h += cuCharBtn('✕ Remove the second class', 'Remove the second class and go back to ' + ch.cls + ' skills only', 'cuCharSecond(null)', !busy);
     cuClassChoices(ch).forEach(function(c) {
       h += cuCharBtn('<span>' + cuEsc2(c) + '</span>' + (second === c ? '<span style="color:#aa9955;">current</span>' : ''),
-        c + '.' + (second === c ? ' Current second class.' : " Press to mix its skills into " + ch.name + "'s."), "cuCharSecond('" + c.replace(/'/g, "\\'") + "')", !busy && second !== c, second === c);
+        c + '.' + (second === c ? ' Current second class.' : ' Press to add it as ' + ch.name + "'s second class."), "cuCharSecond('" + c.replace(/'/g, "\\'") + "')", !busy && second !== c, second === c);
     });
   }
   if (CU_CHAR.msg) h += '<div role="status" style="color:#c0a0ff;text-align:center;margin:12px 0;font-size:0.8rem;">' + cuEsc2(CU_CHAR.msg) + '</div>';
