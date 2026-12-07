@@ -16,7 +16,9 @@ var SKILL_TABS = [
 var SKILL_TAB_SPECIAL = { 'battlecry':'buffs', 'lethal-tempo':'buffs', 'archangel':'buffs', 'lich-form':'buffs', 'blood-frenzy':'buffs', 'berserker-god':'buffs', 'epic-tale':'buffs', 'transmute':'buffs', 'philosopher-stone':'buffs', 'avatar-nature':'buffs', 'colossus':'buffs', 'rewind':'healing', 'rewrite':'buffs', 'spell-echo':'buffs', 'spell-steal':'buffs', 'life-tap':'healing', 'vein-tap':'healing' };
 function skillTabOwner(effect, cls) {
   if (SKILL_SPECS[cls + '/' + effect]) return cls;
-  for (var c in CLASS_SKILLS) if ((CLASS_SKILLS[c] || []).some(function(s) { return s.effect === effect; })) return c;
+  // The class that owns it (js/47 mixes a second class's skills into the first's list).
+  var base = typeof CU_SKILLS_BASE !== 'undefined' ? CU_SKILLS_BASE : CLASS_SKILLS;
+  for (var c in base) if ((base[c] || []).some(function(s) { return s.effect === effect; }) && SKILL_SPECS[c + '/' + effect]) return c;
   return cls;
 }
 function skillTab(effect, cls) {
@@ -78,16 +80,14 @@ function skillTabFocus(sel, id) {
 
 // Learned skills in the player's own order (DS.unlockedSkills), which the
 // Skill Book arranges and the fight's buttons follow.
-window.getUnlockedSkills = getUnlockedSkills = function() {
-  var all = CLASS_SKILLS[DS.cls] || [];
-  if (!DS.unlockedSkills) return [];
-  var out = [];
-  DS.unlockedSkills.forEach(function(eff) {
-    var s = all.find(function(x) { return x.effect === eff; });
-    if (s && out.indexOf(s) === -1) out.push(s);
-  });
-  return out;
-};
+(function() {
+  var prev = window.getUnlockedSkills; // js/47's: mixes in the second class first
+  window.getUnlockedSkills = getUnlockedSkills = function() {
+    var list = prev.apply(this, arguments) || [];
+    var order = DS.unlockedSkills || [];
+    return list.slice().sort(function(a, b) { return order.indexOf(a.effect) - order.indexOf(b.effect); });
+  };
+})();
 
 // ── The fight ───────────────────────────────────────────────────────────────
 window.updateSkillButtons = updateSkillButtons = function() {
