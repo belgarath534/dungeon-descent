@@ -45,17 +45,7 @@ function jinnDodgeChance() {
 }
 
 (function jinnHooks() {
-  // +INT: 5 more SP, at the start of a run.
-  var origInit = window.initDungeon;
-  if (typeof origInit === 'function' && !origInit._jinn) {
-    var w = function(ch) {
-      var r = origInit.apply(this, arguments);
-      if (ch && ch.race === 'Jinn' && DS) { DS.maxSp = (DS.maxSp || 0) + 5; DS.sp = (DS.sp || 0) + 5; }
-      return r;
-    };
-    w._jinn = true;
-    window.initDungeon = w;
-  }
+  // +INT comes from the race card's text (applyRaceStats in js/19).
 
   // Your damage, after its type is known.
   var origTyped = window.cuTyped;
