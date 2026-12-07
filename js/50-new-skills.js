@@ -1260,3 +1260,43 @@
     return orig.apply(this, arguments);
   };
 })();
+
+// Skills that don't use your turn work once a turn (Shadow Meld could be cast
+// again and again). The list clears when the enemy acts, and with each fight.
+(function() {
+  function freeSpec(skill) {
+    var s = skill && SKILL_SPECS[DS.cls + '/' + skill.effect];
+    return !!(s && s.free);
+  }
+  var origUse = window.useSkill;
+  if (typeof origUse === 'function') {
+    window.useSkill = useSkill = function(idx) {
+      var skill = DS && DS.inCombat ? getUnlockedSkills()[idx] : null;
+      var f = skill && freeSpec(skill) ? fxGet() : null;
+      if (f && (f.freeThisTurn || []).indexOf(skill.effect) !== -1) {
+        say(skill.name + ' was already used this turn. Attack or use another skill.');
+        return;
+      }
+      var r = origUse.apply(this, arguments);
+      return r;
+    };
+  }
+  var origRun = window.runSkillSpec;
+  if (typeof origRun === 'function') {
+    window.runSkillSpec = runSkillSpec = function(skill) {
+      var r = origRun.apply(this, arguments);
+      if (r && DS.inCombat && freeSpec(skill)) {
+        var f = fxGet();
+        if ((f.freeThisTurn || []).indexOf(skill.effect) === -1) f.freeThisTurn = (f.freeThisTurn || []).concat([skill.effect]);
+      }
+      return r;
+    };
+  }
+  function clearing(name) {
+    var orig = window[name];
+    if (typeof orig !== 'function') return;
+    window[name] = function() { if (DS && DS._fx) DS._fx.freeThisTurn = []; return orig.apply(this, arguments); };
+  }
+  clearing('fxEnemyTurn');
+  clearing('multiEnemiesTakeTurns');
+})();
