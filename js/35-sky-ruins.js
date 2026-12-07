@@ -325,6 +325,7 @@ function skyTurnStart(e, action, skill) {
   if (t.kingGust && e._skyTurns % 3 === 0) {
     skySfx('sfx-wind-gust');
     if (skyIsRace('Goliath')) skyLog('🌪️ The King calls a gust. You don\'t move. Mountain Born.');
+    else if (skyIsRace('Jinn')) skyLog('🌪️ The King calls a gust. You scatter into smoke and gather again, untouched.');
     else { DS._skyLoseTurn = 'gust'; skyLog('🌪️ The Windbroken King calls a gust! You\'ll lose your next action.', 'A gust! You lose your next action.'); }
   }
   return false;
@@ -441,7 +442,7 @@ function skyOnKill(e) {
     if (DS.cls === 'PlagueDoctor') skyLog('🍄 The Spore Drifter bursts. Your bird mask filters the cloud.');
     else { skyLog('🍄 The Spore Drifter bursts into a poison cloud!'); skyAddPoison(t.burstPoison, 'the spore cloud'); }
   }
-  if (t.harpyGust && Math.random() < t.harpyGust && !skyIsRace('Goliath')) {
+  if (t.harpyGust && Math.random() < t.harpyGust && !skyIsRace('Goliath') && !skyIsRace('Jinn')) {
     var d = Math.min(6, Math.max(0, DS.hp - 1));
     DS.hp -= d; updatePlayerBar();
     skySfx('sfx-wind-gust');

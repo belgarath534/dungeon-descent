@@ -8170,6 +8170,7 @@ var T = {
   'An inventor who fights with gadgets: turrets that shoot every turn, a shock gauntlet, a flamethrower that burns roots, and repair kits.': 'Um inventor que luta com engenhocas: torretas que atiram todo turno, uma manopla de choque, um lança-chamas que queima raízes e kits de reparos.',
   'Glide · +8% dodge · −10% HP': 'Plana · +8% de esquiva · −10% de HP',
   '+15% HP · Stone\'s Endurance': '+15% de HP · Resistência da Pedra',
+  '+INT · Fire and wind +20% · Turns to smoke': '+INT · Fogo e vento +20% · Vira fumaça',
   '1 life · No revives · Everything stronger': '1 vida · Sem reviver · Tudo mais forte',
   '💀 Impossible': '💀 Impossível',
   '❤️ One Life · No Revives': '❤️ Uma Vida · Sem Reviver',
