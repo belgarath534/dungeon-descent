@@ -249,7 +249,7 @@ window._ddFirestore = function () {
     <!-- Title -->
     <div class="loading-title" data-i18n="game-title" style="font-size:2.4rem;line-height:1.1;margin-bottom:6px;">Dungeon<br>Descent</div>
     <div class="loading-sub" data-i18n="game-subtitle" style="margin-bottom:6px;">Into the dark. Again.</div>
-    <div style="font-family:Cinzel,serif;font-size:0.58rem;color:#333;letter-spacing:0.2em;margin-bottom:40px;" aria-hidden="true" id="loading-version-tag">v12.4.2</div>
+    <div style="font-family:Cinzel,serif;font-size:0.58rem;color:#333;letter-spacing:0.2em;margin-bottom:40px;" aria-hidden="true" id="loading-version-tag">v12.5</div>
 
     <!-- Loading bar -->
     <div class="loading-bar-wrap">
@@ -2041,8 +2041,27 @@ window._ddFirestore = function () {
       <button class="back-btn" onclick="goTo('menu')" aria-label="Back to main menu">← Menu</button>
       <h2 class="screen-title">What's New</h2>
     </div>
-    <div class="version-block latest" tabindex="0" aria-label="Version 12.4.2">
-      <div class="version-num">v12.4.2 — Latest</div>
+    <div class="version-block latest" tabindex="0" aria-label="Version 12.5">
+      <div class="version-num">v12.5 — Latest</div>
+      <div class="version-date">The Multiclass Update</div>
+      <ul class="version-changes">
+        <li>⚔️ Multiclass, the D&amp;D way: each class has its own level. After level 10 (level 3 for heroes whose level stops at 10), every level-up asks which class takes it, and you learn that class's skills. A second class unlocks its rare skills at its level 4, legendary at 9, its trait at 3 and its own path at 5.</li>
+        <li>✨ 10 new skills for every class: 4 common, 3 rare and 3 legendary.</li>
+        <li>👹 Stronger bosses: each boss has its own moves (three, or four on Nightmare and harder), it warns you before its big hit so you can defend, and it gets enraged at low health. Enemies that had no special move now have one that fits them.</li>
+        <li>🔥 A new race, the Jinn, made of smokeless fire: fire and wind attacks hit 20% harder, frost enemies take more, and they can turn to smoke to dodge. They resist fire but are weak to water creatures and spirits. (An idea from The Big Guy.)</li>
+        <li>🗂 Skill tabs: Attack, Healing, Defense and Buffs, in the Skill Book and in a fight. A fight now shows every skill you know, and Move Up and Move Down in the Skill Book really change the order.</li>
+        <li>🛒 Daily Supplies in the Endless shop: five boosts for today's Endless runs, back every day.</li>
+        <li>🐾 Your familiar helps after each win: the Raven gives SP, the Will-o'-Wisp heals, the Imp finds gold, and the Spectral Cat gives a bit of both. It helps more as your bond grows.</li>
+        <li>⚖️ Skills that don't use your turn now work once a turn (Shadow Meld could be cast again and again), and The Void and the other rest-of-the-run masteries count once a run instead of stacking every fight.</li>
+        <li>🎵 The Echo Chamber: a new event. The room sings notes from left to right; play them back. Four rounds, each longer. Three wrong notes wake what's listening in the dark. Headphones recommended.</li>
+        <li>🔄 The Character menu: Legacy heroes can reset their level to 1 or forget their skills and choose them again, without a prestige.</li>
+        <li>📖 Spell Book tabs: Elemental, Void, Shadow, Time, Blood and Soul, Curses and Wild. Move spells up and down; the cast menu follows your order.</li>
+        <li>🐾 Your equipped spirit now fights beside you in Endless Descent and the Spire Beyond.</li>
+        <li>🪙 Mastery ranks cost much less as they climb, and the Endless shop can buy several of an upgrade at once.</li>
+      </ul>
+    </div>
+    <div class="version-block" tabindex="0" aria-label="Version 12.4.2">
+      <div class="version-num">v12.4.2</div>
       <div class="version-date">The Daily Deals Update</div>
       <ul class="version-changes">
         <li>🌅 Daily Deals: the Mystery Coin Shop and the Endless shop each offer three new deals every day, the same for every player, new at midnight on your own clock. Boosts for your next run (potions, gold, attack, health, Descent Points, double XP) or something right away (Rubies, Soul Fragments, an Enchanted Tome).</li>
@@ -7466,18 +7485,18 @@ window._ddFirestore = function () {
 
 <script src="js/02-core-data-and-utilities.js?v=12.4.1b"></script>
 <script src="js/03-character-creation.js?v=12.1.0"></script>
-<script src="js/04-dungeons-and-run-start.js?v=12.1.0"></script>
-<script src="js/05-floors-and-combat.js?v=12.1.0"></script>
+<script src="js/04-dungeons-and-run-start.js?v=12.5"></script>
+<script src="js/05-floors-and-combat.js?v=12.5"></script>
 <script src="js/06-shadow-world-and-inventory.js?v=12.4.1"></script>
 <script src="js/07-shop.js?v=12.4.1"></script>
-<script src="js/08-global-chat-system.js?v=12.1.0"></script>
+<script src="js/08-global-chat-system.js?v=12.5"></script>
 <script src="js/09-multi-stage-boss.js?v=12.1.0"></script>
-<script src="js/10-tournament-system.js?v=12.1.0"></script>
-<script src="js/11-translations-pt-br.js?v=12.1.0"></script>
+<script src="js/10-tournament-system.js?v=12.5"></script>
+<script src="js/11-translations-pt-br.js?v=12.5"></script>
 <script src="js/12-translate-function.js?v=12.1.0"></script>
 <script src="js/13-mystery-coin-shop.js?v=12.1.0"></script>
 <script src="js/14-daily-challenge-and-events.js?v=12.1.0"></script>
-<script src="js/15-tutorial-system.js?v=12.1.0"></script>
+<script src="js/15-tutorial-system.js?v=12.5"></script>
 <script src="js/16-pvp-multiplayer.js?v=12.1.0"></script>
 <script src="js/17-menu-event-banner.js?v=12.1.0"></script>
 <script src="js/18-hunting-grounds.js?v=12.1.0"></script>
@@ -7882,8 +7901,8 @@ window._ddFirestore = function () {
 <script src="js/32-audio-map.js?v=12.1.0"></script>
 <script src="js/33-hunt-tracking.js?v=12.1.0"></script>
 <script src="js/34-guilds.js?v=12.1.0"></script>
-<script src="js/35-sky-ruins.js?v=12.1.0"></script>
-<script src="js/36-new-heroes.js?v=12.1.0"></script>
+<script src="js/35-sky-ruins.js?v=12.5"></script>
+<script src="js/36-new-heroes.js?v=12.5"></script>
 <script src="js/37-advent.js?v=12.1.0"></script>
 <script src="js/34-rare-rooms.js?v=12.2.0"></script>
 <script src="js/35-listening-foes.js?v=12.2.0"></script>
@@ -7894,10 +7913,10 @@ window._ddFirestore = function () {
 <script src="js/41-choose-dungeon.js?v=12.2.0"></script>
 <script src="js/42-community-dungeons.js?v=12.2.0"></script>
 <script src="js/43-weapon-growth.js?v=12.2.0"></script>
-<script src="js/44-coin-mastery.js?v=12.2.0"></script>
+<script src="js/44-coin-mastery.js?v=12.5"></script>
 <script src="js/45-death-penalty.js?v=12.2.0"></script>
 <script src="js/46-corruption-update.js?v=12.4.0"></script>
-<script src="js/47-character-menu.js?v=12.4.0"></script>
+<script src="js/47-character-menu.js?v=12.5"></script>
 <script src="js/48-endless-plus.js?v=12.4.1b"></script>
 <script src="js/49-daily-deals.js?v=12.4.2"></script>
 <script src="js/50-new-skills.js?v=12.5"></script>
@@ -7910,6 +7929,7 @@ window._ddFirestore = function () {
 <script src="js/57-character-resets.js?v=12.5"></script>
 <script src="js/58-spell-tabs-bulk-buy.js?v=12.5"></script>
 <script src="js/59-endless-spirit.js?v=12.5"></script>
+<script src="js/60-update-alert.js?v=12.5"></script>
 
 
 
