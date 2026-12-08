@@ -1854,6 +1854,8 @@ function doFight(action) {
     rawDmg = specialResult.dmg;
     // Apply enemy mechanic flags — drain, lifesteal, double strike etc
     rawDmg = applyEnemyMechanicsOnTurn(e, rawDmg);
+    // 12.5: a coward that fled ends its turn here (it doesn't land a hit on its way out).
+    if (!_multiCombatActive && (!DS.inCombat || DS.enemy !== e)) return;
     // Difficulty multiplier — hard modes hit harder
     var diffMult = DS.diff === 'Impossible' ? 2.2 : DS.diff === 'Nightmare' ? 1.75 : DS.diff === 'Forsaken' ? 1.5 : DS.diff === 'Condemned' ? 1.25 : DS.diff === 'Ironblood' ? 1.1 : 1.0;
     rawDmg = Math.round(rawDmg * diffMult);

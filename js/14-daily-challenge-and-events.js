@@ -719,7 +719,7 @@ var DUNGEON_EVENTS = [
           say('You followed the singing and found a Coral Charm. Plus 8 ATK for 5 turns.');
         } else {
           var siren = {name:'Siren',icon:'🧜',hp:65,maxHp:65,atk:[12,20],gold:[9,17],sirenCharm:0.30,desc:'She was waiting.'};
-          DS.enemy = siren;
+          DS.enemy = (typeof scaleEventEnemy === 'function') ? scaleEventEnemy(siren) : siren;
           setEvent('danger','The voice belonged to a Siren. It was waiting. It is no longer singing.');
           say('The voice belonged to a Siren. Combat begins.');
           setTimeout(function(){ startCombat(false); }, 1000);
@@ -776,8 +776,8 @@ var DUNGEON_EVENTS = [
         } else {
           setEvent('danger','Something was living in the ship. It is not happy.');
           var e = ABYSSAL_ENEMIES.t2[Math.floor(Math.random()*ABYSSAL_ENEMIES.t2.length)];
-          var enemy = {name:e.name,icon:e.icon,hp:e.hp,maxHp:e.hp,atk:e.atk,gold:e.gold};
-          DS.enemy = enemy;
+          var enemy = {name:e.name,icon:e.icon,hp:e.hp,maxHp:e.hp,atk:e.atk.slice(),gold:e.gold};
+          DS.enemy = (typeof scaleEventEnemy === 'function') ? scaleEventEnemy(enemy) : enemy;
           setTimeout(function(){ startCombat(false); }, 800);
         }
       }},

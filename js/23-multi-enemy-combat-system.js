@@ -280,6 +280,8 @@ function multiEnemiesTakeTurns() {
       if (e.hp <= 0) return;
       var rawDmg = rnd(e.atk[0], e.atk[1]);
       rawDmg = applyEnemyMechanicsOnTurn(e, rawDmg);
+      // 12.5: a coward that fled is out of the fight; it doesn't hit on its way out.
+      if (_multiEnemies.indexOf(e) === -1) return;
       var def = (DS.defBonus || 0) + (DS.equippedArmorDef || 0);
       var dmg = Math.max(1, rawDmg - def);
       if (DS.defending) dmg = Math.floor(dmg * 0.5);
