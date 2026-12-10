@@ -2197,7 +2197,9 @@ function enemyDead() {
     if (DS._deathKnightSub) { DS.hp = Math.min(DS.maxHp, DS.hp + 10); addLog('💀 Death feeds you — +10 HP.'); updatePlayerBar(); }
     // Soul Reaper — steal skill from elite/boss
     if (DS._soulReaper && DS.enemy && (DS.enemy.isElite || DS.enemy.isBoss) && DS.skillPool && DS.skillPool.length > 0) {
-      var stolen = DS.skillPool.splice(0,1)[0];
+      // 12.6: the first pool skill not already known.
+      var si = DS.skillPool.findIndex(function(e) { return DS.unlockedSkills.indexOf(e) === -1; });
+      var stolen = si >= 0 ? DS.skillPool.splice(si,1)[0] : null;
       if (stolen && DS.unlockedSkills.indexOf(stolen) === -1) { DS.unlockedSkills.push(stolen); var sk = getSkillByEffect(stolen); addLog('🌀 Soul Reaper: Stole ' + (sk?sk.name:stolen) + '!'); say('Soul Reaper! Stole ' + (sk?sk.name:'a skill') + ' from ' + DS.enemy.name + '.'); }
     }
     // Druid — heal on room enter tracked in enterRoom, but reset warlord ATK on floor change is handled in enterFloor

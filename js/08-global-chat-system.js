@@ -996,7 +996,8 @@ function showSkillChoice(candidates) {
 function pickSkill(effect, name, desc, allCandidates) {
   // Add chosen skill to unlocked
   if (!DS.unlockedSkills) DS.unlockedSkills = [];
-  DS.unlockedSkills.push(effect);
+  // 12.6: never the same skill twice (Soul Reaper could already have stolen it).
+  if (DS.unlockedSkills.indexOf(effect) === -1) DS.unlockedSkills.push(effect);
 
   // Remove ALL offered candidates from pool (not just chosen)
   allCandidates.forEach(function(eff) {
