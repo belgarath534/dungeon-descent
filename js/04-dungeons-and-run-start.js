@@ -2374,6 +2374,8 @@ function initDungeon(ch) {
     var _lgLv = Math.min(DS.levelCap, Math.max(1, ch.persistLevel || 1));
     if (_lgLv > 1) {
       DS.level = _lgLv;
+      // 12.8: gear from a friend works near this hero's level (64-friends.js).
+      if (typeof friendsReleaseRun === 'function') { try { friendsReleaseRun(); } catch (e) {} }
       DS.xp = Math.max(0, ch.persistXp || 0);
       if (ch.persistSkills && ch.persistSkills.length) DS.unlockedSkills = ch.persistSkills.slice();
       // Points already spent go back on their stats (lpSpent, the same as
