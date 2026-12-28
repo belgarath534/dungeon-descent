@@ -2232,6 +2232,9 @@ function checkSeasonalEventPopup() {
     // Don't show if whats-new popup is already visible
     var wnp = document.getElementById('whats-new-popup');
     if (wnp && (wnp.style.display === 'flex' || wnp.classList.contains('open'))) { setTimeout(checkSeasonalEventPopup, 6000); return; }
+    // Never over the "Are you using a screen reader?" question on a first visit
+    var srp = document.getElementById('sr-prompt');
+    if (srp && srp.style.display === 'flex') { setTimeout(checkSeasonalEventPopup, 3000); return; }
     // only on the main menu: it must never cover character creation or a run
     if (typeof _currentScreen !== 'undefined' && _currentScreen && _currentScreen !== 'menu') { setTimeout(checkSeasonalEventPopup, 6000); return; }
 

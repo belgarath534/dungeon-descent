@@ -1111,6 +1111,8 @@ function playHunterJumpScare() {
   var jsAudio = new Audio(_HUNTER_AUDIO.jumpscare);
   jsAudio.volume = AUD.sfxVol || 0.9;
   jsAudio.play().catch(function(){});
+  // The file runs 20 seconds; the first scream ends at 4.9 and the fight has started
+  setTimeout(function() { try { jsAudio.pause(); } catch (e) {} }, 4900);
 }
 
 function playHeartbeat() {
@@ -1118,8 +1120,7 @@ function playHeartbeat() {
   initHunterAudio();
   _heartbeatEl.volume = AUD.sfxVol || 0.8;
   if (_heartbeatPanner) {
-    var dirCue = _hunterDirCue();
-    _heartbeatPanner.pan.value = dirCue ? dirCue.pan : 0;
+    _heartbeatPanner.pan.value = _hunterPan(DS ? DS.hunterDist : 10);
   }
   _heartbeatEl.currentTime = 0;
   _heartbeatEl.play().catch(function(){});
@@ -2013,6 +2014,7 @@ function hunterTurn(isIdle) {
   if (DS.hunterIdleTurns >= 3) steps = 2; // idle penalty — rushes
 
   DS.hunterDist = Math.max(0, (DS.hunterDist || 10) - steps);
+  if (DS._hunterSide && Math.random() < 0.3) DS._hunterSide = -DS._hunterSide;
 
   // Announce distance
   hunterAnnounce();
@@ -2024,7 +2026,7 @@ function hunterTurn(isIdle) {
     DS._hunterCaught = true;
     var _hm = '🏹 The hunter catches you. There\'s nowhere left to run: fight!';
     addLog(_hm); say(_hm);
-    try { hunterJumpScare(); } catch (e) {}
+    try { hunterJumpScare(); playHunterJumpScare(); } catch (e) {}
     hunterFight();
   }
 }
@@ -2052,9 +2054,11 @@ function hunterAnnounce() {
     msg = '🏹 ONE room. It is right behind you. FIGHT OR RUN — NOW.';
   }
 
-  if (msg) {
-    addLog(msg);
-    say(msg);
+  var earsOnly = hunterEarsOnly();
+  if (earsOnly) msg = dist > 0 && dist <= 2 ? '🏹 The hunter has found you. Fight or run.' : '';
+
+  if (msg || (earsOnly && dist > 0)) {
+    if (msg) { addLog(msg); say(msg); }
     updateHunterBar();
     updateHunterTracker();
     // Directional proximity pulse — a distinct one-shot on top of the
@@ -2078,16 +2082,105 @@ function hunterAnnounce() {
   }
 }
 
+// ── HUNTER FOOTSTEPS, GROWL AND "EARS ONLY" ──
+// The log always said "you hear footsteps", but nothing played. He now walks
+// (slow and faint far away, fast and loud up close) and growls from two rooms.
+var _hunterClips = {};
+var _hunterSources = [];
+
+// "Ears Only": the distance is not spoken or shown. Off unless the player turns
+// it on, and ignored while sound effects are off (there would be nothing to go by).
+function hunterEarsSetting() { return DDStore.getItem('dd_hunter_ears') === '1'; }
+function hunterEarsOnly() { return hunterEarsSetting() && !!(AUD && AUD.sfxOn && AUD.sfxVol !== 0); }
+
+function refreshHunterEarsLabels() {
+  document.querySelectorAll('.hunter-ears-status').forEach(function(el) {
+    el.textContent = hunterEarsSetting() ? 'ON' : 'OFF';
+  });
+}
+
+function toggleHunterEars() {
+  DDStore.setItem('dd_hunter_ears', hunterEarsSetting() ? '0' : '1');
+  refreshHunterEarsLabels();
+  if (DS && DS.hunterMode) updateHunterBar();
+  say(hunterEarsSetting()
+    ? 'Ears Only on. The hunter\'s distance is hidden. Listen for his footsteps.' + (hunterEarsOnly() ? '' : ' Sound effects are off, so the distance is still announced for now.')
+    : 'Ears Only off. The hunter\'s distance is announced.');
+}
+
+// -1 is left, 1 is right. 3D Mode knows which door he comes through; elsewhere
+// rooms have no directions, so he prowls on one side and sometimes switches.
+function _hunterPan(dist) {
+  var cue = _hunterDirCue();
+  if (cue) return cue.pan;
+  if (!DS || !DS.hunterMode || !DS.hunterAlive) return 0;
+  if (!DS._hunterSide) DS._hunterSide = Math.random() < 0.5 ? -1 : 1;
+  return DS._hunterSide * (dist <= 1 ? 0.35 : 0.85);
+}
+
+function stopHunterSteps() {
+  _hunterSources.forEach(function(s) { try { s.stop(); } catch (e) {} });
+  _hunterSources = [];
+}
+
+// Plays part of a sound file: offset and length in seconds, after a delay.
+function _hunterClip(file, offset, length, vol, pan, delay) {
+  if (!AUD || !AUD.sfxOn || !AUD.ctx) return;
+  var ctx = AUD.ctx;
+  var due = ctx.currentTime + delay;
+  var turn = DS._hunterTurns;
+  loadAudioBuffer(_audioUrl(file), _hunterClips, file, function(buffer) {
+    // He may have been fought, or moved again, while the file was loading
+    if (!buffer || !DS || !DS.hunterAlive || DS._hunterTurns !== turn) return;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      var at = Math.max(due, ctx.currentTime);
+      var src = ctx.createBufferSource();
+      var gain = ctx.createGain();
+      src.buffer = buffer;
+      src.connect(gain);
+      var level = vol * (AUD.sfxVol || 0.8);
+      gain.gain.setValueAtTime(level, at);
+      gain.gain.setValueAtTime(level, at + length * 0.8);
+      gain.gain.linearRampToValueAtTime(0, at + length);
+      if (ctx.createStereoPanner) {
+        var panner = ctx.createStereoPanner();
+        panner.pan.value = pan;
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
+      src.start(at, offset, length);
+      _hunterSources.push(src);
+    } catch (e) {}
+  });
+}
+
+function playHunterSteps(dist) {
+  stopHunterSteps();
+  var pan = _hunterPan(dist);
+  var count = dist >= 8 ? 2 : dist >= 5 ? 3 : dist >= 3 ? 4 : 6;
+  var gap   = dist >= 8 ? 1.3 : dist >= 5 ? 1.0 : dist >= 3 ? 0.65 : 0.42;
+  var vol   = Math.min(1, 0.2 + (10 - dist) * 0.09);
+  for (var i = 0; i < count; i++) {
+    // The file holds separate steps; these two start at 0.6 and 1.9 seconds
+    _hunterClip('monster-footstep.mp3', i % 2 ? 1.9 : 0.6, 0.95, vol, pan, 0.3 + i * gap);
+  }
+  if (dist <= 2) _hunterClip('monster-growl.mp3', 3.1, 4, dist <= 1 ? 1 : 0.7, pan, 0.6);
+}
+
 function hunterProximitySound(dist) {
   vibe(VIBE.hunterClose);
   if (!AUD || !AUD.sfxOn) return;
+  playHunterSteps(dist);
   try {
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
-    var dirCue = _hunterDirCue();
+    // The game's own audio context: a new one on every move was never closed
+    var ctx = AUD.ctx || new (window.AudioContext || window.webkitAudioContext)();
     var dest = ctx.destination;
-    if (dirCue && ctx.createStereoPanner) {
+    if (ctx.createStereoPanner) {
       var panner = ctx.createStereoPanner();
-      panner.pan.value = dirCue.pan;
+      panner.pan.value = _hunterPan(dist);
       panner.connect(ctx.destination);
       dest = panner;
     }
@@ -2133,7 +2226,7 @@ function showHunterChoice() {
     '<div style="max-width:380px;width:100%;text-align:center;">' +
     '<div style="font-size:2rem;margin-bottom:12px;">🏹</div>' +
     '<div style="font-family:Cinzel,serif;font-size:1rem;color:#cc4444;margin-bottom:8px;letter-spacing:0.1em;">THE HUNTER IS HERE</div>' +
-    '<div style="font-family:Cinzel,serif;font-size:0.68rem;color:#888;margin-bottom:24px;line-height:1.7;">Two rooms away. It has found you. You cannot outrun it forever.<br>Choose now.</div>' +
+    '<div style="font-family:Cinzel,serif;font-size:0.68rem;color:#888;margin-bottom:24px;line-height:1.7;">' + (hunterEarsOnly() ? '' : 'Two rooms away. ') + 'It has found you. You cannot outrun it forever.<br>Choose now.</div>' +
     '<div style="display:flex;flex-direction:column;gap:12px;">' +
     '<button onclick="hunterFight()" style="width:100%;padding:14px;background:#1a0000;border:2px solid #cc4444;color:#ff6644;font-family:Cinzel,serif;font-size:0.8rem;cursor:pointer;letter-spacing:0.1em;" aria-label="Fight the hunter">' +
     '⚔ FIGHT — Stand your ground. Face it.' +
@@ -2176,6 +2269,7 @@ function hunterFight() {
   DS.enemy = hunterEnemy;
   DS.inCombat = true;
   DS.hunterAlive = false; // Hunter is now in combat — stop advancing
+  stopHunterSteps();
 
   showDgPanels(false, true, false);
   setCombatBtns(true);
@@ -2205,7 +2299,7 @@ function hunterRun() {
 function updateHunterTracker() {
   var tracker = document.getElementById('hunter-tracker');
   if (!tracker) return;
-  if (!DS.hunterMode || !DS.hunterAlive) { tracker.style.display = 'none'; return; }
+  if (!DS.hunterMode || !DS.hunterAlive || hunterEarsOnly()) { tracker.style.display = 'none'; return; }
   tracker.style.display = 'block';
   var dist = DS.hunterDist || 10;
   var maxDist = 12;
@@ -2289,6 +2383,12 @@ function updateHunterBar() {
   var color = DS.hunterDist >= 6 ? '#cc4400' : DS.hunterDist >= 3 ? '#ff6600' : '#ff0000';
   bar.style.background = color;
   var hunterText = '🏹 Hunter: ' + DS.hunterDist + ' room' + (DS.hunterDist === 1 ? '' : 's') + ' away';
+  if (hunterEarsOnly()) {
+    hunterText = '🏹 Hunter: somewhere in the dark';
+    color = '#cc4400';
+    bar.style.width = '100%';
+    bar.style.background = color;
+  }
   label.textContent = hunterText;
   label.style.color = color;
   _gameStatusNotify('Dungeon Descent', hunterText);
@@ -2365,6 +2465,7 @@ function toggleHunterMode() {
     addLog(on); say(on);
   } else {
     DS.hunterAlive = false;
+    stopHunterSteps();
     stopHeartbeatLoop();
     stopHunterMusic();
     updateHunterTracker();

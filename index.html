@@ -1422,7 +1422,7 @@ window._ddFirestore = function () {
     <section class="step-panel" id="cp-10" aria-labelledby="cp10-h">
       <p class="step-heading">Step 10 of 12 — Optional</p>
       <h3 class="step-title" id="cp10-h">Hunter Mode</h3>
-      <p class="step-desc">A relentless hunter stalks you through the dungeon. Every move you make, it moves too. Every turn you waste, it gets closer. If it reaches you — instant death. No second chances.</p>
+      <p class="step-desc">A relentless hunter stalks you through the dungeon. Every move you make, it moves too. Every turn you waste, it gets closer. If it reaches you, there is nowhere left to run: you fight.</p>
       <div style="display:flex;gap:10px;margin-bottom:20px;">
         <button type="button" id="hunter-off-btn" class="diff-card" role="radio" aria-checked="true" onclick="pickHunterMode(false)" style="flex:1;text-align:left;border-color:#444;" aria-label="Hunter Mode off. Normal gameplay.">
           <div style="font-family:Cinzel,serif;font-size:0.78rem;color:#888;margin-bottom:2px;">⚔ No Hunter</div>
@@ -1433,6 +1433,7 @@ window._ddFirestore = function () {
           <div style="font-family:Cinzel,serif;font-size:0.62rem;color:#555;">Something is coming. It will not stop.</div>
         </button>
       </div>
+      <button type="button" class="menu-btn" style="width:100%;margin-bottom:20px;" onclick="toggleHunterEars()"><span aria-hidden="true">👂</span> Hunter Ears Only, hides his distance: <span class="hunter-ears-status">OFF</span></button>
       <div class="btn-row">
         <button class="btn btn-secondary" onclick="cStep(9)" aria-label="Back to corruption step">← Back</button>
         <button class="btn btn-primary" onclick="cStep(11)" aria-label="Continue to companion guide step">Next →</button>
@@ -5469,6 +5470,7 @@ window._ddFirestore = function () {
       <button class="menu-btn" onclick="openPauseSpirits()" aria-label="View and change your spirit companion">👻 Spirits</button>
       <button class="menu-btn" onclick="openPauseBestiary()" aria-label="Browse bestiary by enemy type">📖 Bestiary Info</button>
       <button type="button" id="pause-hunter-btn" class="menu-btn" onclick="toggleHunterMode()" aria-label="Toggle Hunter Mode — a hunter that stalks you through the dungeon">🏹 Hunter Mode: <span id="pause-hunter-status">OFF</span></button>
+      <button type="button" class="menu-btn" onclick="toggleHunterEars()"><span aria-hidden="true">👂</span> Hunter Ears Only, hides his distance: <span class="hunter-ears-status">OFF</span></button>
       <button type="button" id="pause-guide-btn" class="menu-btn" onclick="toggleGuideFromPause()" aria-label="Toggle your guide companion on or off">🧭 Guide: <span id="pause-guide-status">ON</span></button>
       <button type="button" class="menu-btn" onclick="openArcaneShop()" style="border-color:#aa66ff;color:#cc88ff;" aria-label="Open Arcane Shop to buy spell scrolls"><span aria-hidden="true">✨</span> <span data-i18n="btn-arcaneshop">Arcane Shop</span></button>
     </div>

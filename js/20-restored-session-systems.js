@@ -37,11 +37,13 @@ function openPauseMenu() {
   // Update hunter status in pause menu
   var hunterStatus = document.getElementById('pause-hunter-status');
   if (hunterStatus) hunterStatus.textContent = (DS.hunterMode && DS.hunterAlive) ? 'ON 🏹' : 'OFF';
+  refreshHunterEarsLabels();
+  stopHunterSteps();
   var guideStatus = document.getElementById('pause-guide-status');
   if (guideStatus) guideStatus.textContent = DS.guideEnabled !== false ? 'ON' : 'OFF';
   ov.style.display = 'flex';
   setTimeout(function() { var f = ov.querySelector('button'); if (f) f.focus(); }, 100);
-  var hunterPauseMsg = DS.hunterMode && DS.hunterAlive ? ' Hunter is ' + DS.hunterDist + ' rooms away.' : '';
+  var hunterPauseMsg = DS.hunterMode && DS.hunterAlive ? (hunterEarsOnly() ? ' The hunter is still out there.' : ' Hunter is ' + DS.hunterDist + ' rooms away.') : '';
   say('Game paused. ' + (DS.name||'Your character') + '. Floor ' + (DS.floor||1) + '.' + hunterPauseMsg + ' Options: Resume, Save, Settings, Quests, Main Menu.');
 }
 

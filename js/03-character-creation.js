@@ -79,6 +79,7 @@ function cStep(n) {
     var hOff = document.getElementById('hunter-off-btn');
     var hOn  = document.getElementById('hunter-on-btn');
     var hunterOn = !!NC.hunterMode;
+    refreshHunterEarsLabels();
     if (hOff) { hOff.setAttribute('aria-checked', String(!hunterOn)); hOff.style.borderColor = hunterOn ? '#333' : '#444'; }
     if (hOn)  { hOn.setAttribute('aria-checked',  String(hunterOn));  hOn.style.borderColor  = hunterOn ? '#cc4400' : '#444'; }
   }
