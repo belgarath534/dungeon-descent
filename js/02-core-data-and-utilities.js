@@ -487,7 +487,12 @@ function loadAudio() {
    // The Sky Ruins (12.3)
    'sfx-poison-bubble','sfx-poison-tick','sfx-flask-shatter','sfx-spore-burst','sfx-spore-cough',
    'sfx-vine-creak','sfx-leaves-rustle','sfx-plant-hiss','sfx-wind-gust','sfx-wings-glide','sfx-fall',
-   'sfx-gadget-build','sfx-gadget-click','sfx-steam-vent','sfx-goliath-stomp','sfx-boss-bloom-roar'];
+   'sfx-gadget-build','sfx-gadget-click','sfx-steam-vent','sfx-goliath-stomp','sfx-boss-bloom-roar',
+   // 12.8: each dungeon's boss dies with its own sound (CC0, audio-sources/boss-death in the iOS repo)
+   'sfx-boss-death-undead','sfx-boss-death-fire','sfx-boss-death-ice','sfx-boss-death-aquatic','sfx-boss-death-horror',
+   'sfx-boss-death-beast','sfx-boss-death-demon','sfx-boss-death-leviathan','sfx-boss-death-shadow','sfx-boss-death-sky'];
+  // 12.8: these are served with the site (audio/), not from the audio host.
+  var SFX_LOCAL = function(n) { return n.indexOf('sfx-boss-death-') === 0; };
 
   // Most sfx are hosted as .mp3 — these specific ones are .wav on the host.
   var SFX_WAV_NAMES = ['sfx-ach-special', 'sfx-footstep'];
@@ -502,7 +507,7 @@ function loadAudio() {
       // Use Howler if available — fixes iOS volume control
       if (window.Howl) {
         AUD.howls[n] = new Howl({
-          src: [_audioUrl(fileBase + ext)],
+          src: [SFX_LOCAL(n) ? _AUDIO_LOCAL + fileBase + ext : _audioUrl(fileBase + ext)],
           volume: AUD.sfxVol,
           preload: true,
           onloaderror: function() {
@@ -516,7 +521,7 @@ function loadAudio() {
         });
       } else {
         // Fallback to regular Audio
-        var sfxAudio = new Audio(_audioUrl(fileBase + ext));
+        var sfxAudio = new Audio(SFX_LOCAL(n) ? _AUDIO_LOCAL + fileBase + ext : _audioUrl(fileBase + ext));
         sfxAudio.volume = AUD.sfxVol;
         sfxAudio.onerror = function() {
           try {

@@ -425,7 +425,8 @@ function afkDoFight() {
     // Every 10 floors — full heal + potion refill
     if (AFK.floor > 1 && AFK.floor % 10 === 0) {
       AFK.hp = AFK.maxHp;
-      AFK.potions = Math.min(AFK.potions + 3, 10); // Refill up to 3 potions, max 10
+      // 12.8 (jared): up to 10, never down (a player with 25 lost 15 here).
+      AFK.potions = Math.max(AFK.potions, Math.min(AFK.potions + 3, 10));
       afkLog('✨ Floor ' + AFK.floor + ' cleared. Full heal granted. Potions restocked. The descent deepens.', '#44ff88');
       say('Floor ' + AFK.floor + ' milestone. Full heal! HP restored. Potions refilled to ' + AFK.potions + '.');
       updateAFKUI();

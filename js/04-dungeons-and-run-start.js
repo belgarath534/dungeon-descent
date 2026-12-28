@@ -2604,6 +2604,8 @@ function enterRoom() {
     say('Cannot enter room. Please wait.');
     return;
   }
+  // 12.8: the Whispering Forest's corruption grows a little each room.
+  if (!(DS.inCombat && DS.enemy && DS.enemy.hp > 0)) { try { if (isWhisperForest()) addCorruption(3, false); } catch (e) {} }
   // CRITICAL — never enter a new room while combat is still active
   if (DS.inCombat && DS.enemy && DS.enemy.hp > 0) {
     say('Cannot enter room during combat.');

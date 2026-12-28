@@ -2414,9 +2414,8 @@ function startCorruptionSystem() {
   DS._forestCorruptionSaved = 0;
   updateCorruptionBar();
   if (_corruptionTimer) clearInterval(_corruptionTimer);
-  _corruptionTimer = setInterval(function() {
-    if (!DS.inCombat && isWhisperForest()) addCorruption(1, false);
-  }, 8000);
+  // 12.8 (The Big Guy, Pinkalicious): no more clock. The meter grows 3% per
+  // room walked into (enterRoom), so listening to the narrator costs nothing.
 }
 
 function stopCorruptionSystem() {

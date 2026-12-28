@@ -499,6 +499,10 @@ var DUNGEON_ENEMY_SFX = {
   'The Shadow World':      'sfx-enemy-shadow',
   'The Sky Ruins':         'sfx-plant-hiss',
 };
+function bossDeathSfx(d) {
+  var roar = DUNGEON_BOSS_SFX[d] || 'sfx-boss-undead';
+  return roar === 'sfx-boss-bloom-roar' ? 'sfx-boss-death-sky' : roar.replace('sfx-boss-', 'sfx-boss-death-');
+}
 var DUNGEON_BOSS_SFX = {
   'Crypt of Malachar':     'sfx-boss-undead',
   'The Ashbound Wastes':   'sfx-boss-fire',
@@ -2319,7 +2323,8 @@ function enemyDead() {
   var xpGain = ENEMY_XP[tier] || 20;
   if (DS._dailyMod_doubleXp) xpGain = xpGain * 2;
   gainXP(xpGain);
-  sfx(e.isBoss ? 'sfx-victory' : 'sfx-enemy-die');
+  // 12.8: a boss dies with its dungeon's own sound (the same as the apps).
+  sfx(e.isBoss ? bossDeathSfx(DS.dungeon) : 'sfx-enemy-die');
   if (e.isBoss) stopBossTimer();
   if (e.isLordPhorcys) recordKill('lord-phorcys');
   if (e.isMedusa) recordKill('medusa');

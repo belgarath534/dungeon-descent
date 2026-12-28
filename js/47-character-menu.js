@@ -157,10 +157,17 @@ function cuRenderCharMenu() {
     h += '<h4 style="font-family:Cinzel,serif;color:#ccc;font-size:0.72rem;margin:12px 0 4px;">Level points</h4><p style="color:#bbb;font-size:0.8rem;margin:0 0 4px;">' + (n ? n + ' spent: ' + parts.join(', ') + '.' : 'No level points spent.') + '</p>' +
       cuCharBtn('↺ Reset my stats', n ? 'Reset stats. Take back the ' + n + ' level points you spent so you can spend them again.' : 'Reset stats. Nothing to reset.', 'cuCharReset()', !busy && n > 0);
     h += '<h4 style="font-family:Cinzel,serif;color:#ccc;font-size:0.72rem;margin:12px 0 4px;">Difficulty</h4>';
+    // 12.8 (The Big Guy): what each difficulty means.
+    var _dd = { Wanderer: '3 lives, normal enemy damage. Recommended for new players.', Ironblood: '1 life, 10 percent more enemy damage.',
+      Condemned: '1 life, 25 percent more enemy damage.', Forsaken: '1 life, 50 percent more enemy damage. Most never return.',
+      Nightmare: '1 life, 75 percent more damage, and enemies found nowhere else in the game.',
+      Insane: 'A sanity bar drains as you descend; at zero the dungeon ends. New enemies and a corrupted screen. Not recommended.',
+      Impossible: 'One life, no revives. Enemies have 120 percent more health and hit 2.2 times as hard. No potions in a fight, and potions heal half. No merchant on floors 4 to 6. Double gold and experience.' };
     CU_DIFFICULTIES.forEach(function(d) {
       var here = ch.difficulty === d, l = cuLives(d);
       h += cuCharBtn('<span>' + d + '</span><span style="color:#aa9955;">' + (here ? 'current' : l + (l === 1 ? ' life' : ' lives')) + '</span>',
-        d + ', ' + l + (l === 1 ? ' life.' : ' lives.') + (here ? ' Current difficulty.' : ' Press to switch to it.'), "cuCharDifficulty('" + d + "')", !busy && !here && ch.difficulty !== 'Endless', here);
+        d + '.' + (here ? ' Current difficulty. ' : ' ') + (_dd[d] || '') + (here ? '' : ' Press to switch to it.'), "cuCharDifficulty('" + d + "')", !busy && !here && ch.difficulty !== 'Endless', here);
+      if (_dd[d]) h += '<p aria-hidden="true" style="color:#888;font-size:0.72rem;margin:-2px 0 6px;font-style:italic;">' + _dd[d] + '</p>';
     });
     h += '<h4 style="font-family:Cinzel,serif;color:#ccc;font-size:0.72rem;margin:12px 0 4px;">Second class</h4><p style="color:#bbb;font-size:0.8rem;margin:0 0 4px;">' +
       (second ? cuEsc2(ch.cls) + ' and ' + cuEsc2(second) + '. Each class has its own level: after level ' + ((ch.runMode === 'legacy') ? 10 : 3) + ', every level-up asks which class grows.' : 'Add another class, the D&D way: it gets its own level, its skills, its trait at its level 3 and its own path at level 5.') + '</p>';

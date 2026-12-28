@@ -1378,8 +1378,14 @@ function showStats() {
     invHtml += '<p style="font-size:0.78rem;color:var(--text-dim);font-style:italic;">Empty satchel.</p>';
   } else {
     invHtml += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">';
+    // 12.8 (FightFireWithFire): the same item once, with how many.
+    var _stk = [], _at = {};
     DS.inventory.forEach(function(item) {
-      invHtml += '<span style="background:var(--bg-stone);border:1px solid var(--border-dim);padding:4px 10px;font-family:Cinzel,serif;font-size:0.65rem;color:var(--ash);">' + item.icon + ' ' + item.name + '</span>';
+      var key = item.name + '|' + item.type;
+      if (_at[key] !== undefined) _stk[_at[key]].n++; else { _at[key] = _stk.length; _stk.push({ item: item, n: 1 }); }
+    });
+    _stk.forEach(function(s) {
+      invHtml += '<span aria-label="' + s.item.name + (s.n > 1 ? ', ' + s.n + ' of them' : '') + '" style="background:var(--bg-stone);border:1px solid var(--border-dim);padding:4px 10px;font-family:Cinzel,serif;font-size:0.65rem;color:var(--ash);">' + (s.item.icon || '') + ' ' + s.item.name + (s.n > 1 ? ' ×' + s.n : '') + '</span>';
     });
     invHtml += '</div>';
   }

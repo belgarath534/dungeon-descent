@@ -1385,9 +1385,10 @@ function _renderFamiliarSpeciesPicker(f) {
         '<div style="flex:1;"><div style="font-family:Cinzel,serif;font-size:0.68rem;color:#666;">' + sp.label + '</div>' +
         '<div style="font-family:Cinzel,serif;font-size:0.6rem;color:#555;">Locked — ' + sp.unlock + '</div></div></div>';
     }
-    return '<button type="button" onclick="selectFamiliarSpecies(\'' + sp.id + '\')" aria-label="' + (isActive ? sp.label + ', currently active' : 'Choose ' + sp.label + ' as your familiar') + '" style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:' + (isActive ? '#0a1520' : '#080808') + ';border:1px solid ' + (isActive ? '#4488aa' : '#222') + ';width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;">' +
+    return '<button type="button" onclick="selectFamiliarSpecies(\'' + sp.id + '\')" aria-label="' + (isActive ? sp.label + ', currently active. ' : 'Choose ' + sp.label + ' as your familiar. ') + (typeof familiarHelps === 'function' ? familiarHelps(sp.id) : '') + '" style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:' + (isActive ? '#0a1520' : '#080808') + ';border:1px solid ' + (isActive ? '#4488aa' : '#222') + ';width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;">' +
       '<span style="font-size:1.2rem;" aria-hidden="true">' + sp.icon + '</span>' +
-      '<div style="flex:1;"><div style="font-family:Cinzel,serif;font-size:0.68rem;color:#aaddff;">' + sp.label + (isActive ? ' (active)' : '') + '</div></div></button>';
+      '<div style="flex:1;"><div style="font-family:Cinzel,serif;font-size:0.68rem;color:#aaddff;">' + sp.label + (isActive ? ' (active)' : '') + '</div>' +
+      (typeof familiarHelps === 'function' && familiarHelps(sp.id) ? '<div style="font-family:\'Crimson Text\',serif;font-size:0.75rem;color:#aaa;">' + familiarHelps(sp.id) + '</div>' : '') + '</div></button>';
   }).join('');
 }
 function openFamiliarOverlay() {

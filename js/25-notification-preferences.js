@@ -2019,7 +2019,13 @@ function hunterTurn(isIdle) {
 
   // Caught!
   if ((DS.hunterDist !== null && DS.hunterDist !== undefined && DS.hunterDist <= 0) && !DS._hunterCaught) {
-    hunterCatch();
+    // 12.8 (The Big Guy): it catches you and you fight, instead of an instant
+    // defeat that skipped gear that saves you from death (the same as the apps).
+    DS._hunterCaught = true;
+    var _hm = '🏹 The hunter catches you. There\'s nowhere left to run: fight!';
+    addLog(_hm); say(_hm);
+    try { hunterJumpScare(); } catch (e) {}
+    hunterFight();
   }
 }
 
