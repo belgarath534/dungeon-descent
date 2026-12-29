@@ -492,7 +492,7 @@ function loadAudio() {
    'sfx-boss-death-undead','sfx-boss-death-fire','sfx-boss-death-ice','sfx-boss-death-aquatic','sfx-boss-death-horror',
    'sfx-boss-death-beast','sfx-boss-death-demon','sfx-boss-death-leviathan','sfx-boss-death-shadow','sfx-boss-death-sky'];
   // 12.8: these are served with the site (audio/), not from the audio host.
-  var SFX_LOCAL = function(n) { return n.indexOf('sfx-boss-death-') === 0; };
+  var SFX_LOCAL = function(n) { return n.indexOf('sfx-boss-death-') === 0 || n === 'sfx-eagle-cry'; };
 
   // Most sfx are hosted as .mp3 — these specific ones are .wav on the host.
   var SFX_WAV_NAMES = ['sfx-ach-special', 'sfx-footstep'];
