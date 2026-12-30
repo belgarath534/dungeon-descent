@@ -197,7 +197,9 @@ var _AUDIO_R2 = 'https://pub-a22a05b8dcb64f86b6bbb814578b93e4.r2.dev/';
 // replaced with CC0 / CC-BY music under the same file names.
 var _AUDIO_VERSIONS = {
   'music-boss.mp3': 2, 'music-frosthold-boss.mp3': 2,
-  'music-infernal-boss.mp3': 2, 'music-time-descender.mp3': 2
+  'music-infernal-boss.mp3': 2, 'music-time-descender.mp3': 2,
+  // Dec 2026: replaced with Kevin MacLeod (CC BY 4.0) and nene (CC0) music.
+  'music-shadow1.mp3': 2, 'music-whisper1.mp3': 2, 'music-abyssal-boss.mp3': 2
 };
 function _audioUrl(filename) {
   // The iOS app bundles every track locally (www/audio/, synced into the
